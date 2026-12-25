@@ -1,6 +1,6 @@
 import { useSettings } from "@getpaseo/plugin/client";
 import { useCallback } from "react";
-import { EMPTY_GROUPS, type Group, type GroupsDocument, groupsSettings, parentOf } from "../shared/groups";
+import { EMPTY_GROUPS, type Group, type GroupsDocument, groupsSettings, parentOf, sortByProjectOrder } from "../shared/groups";
 
 /** Editable group fields; the id is assigned on create and never changes, the parent changes by moving. */
 export type GroupDraft = Omit<Group, "id" | "parentId">;
@@ -86,15 +86,10 @@ export function useGroups() {
       }),
     [update],
   );
-  /** Moves a group to `index` in the display order (an index among the other groups). */
-  const reorderGroup = useCallback(
-    (id: string, index: number): Promise<boolean> =>
-      update((doc) => {
-        const moved = doc.groups.find((entry) => entry.id === id);
-        if (!moved) return doc;
-        const others = doc.groups.filter((entry) => entry.id !== id);
-        return { ...doc, groups: [...others.slice(0, index), moved, ...others.slice(index)] };
-      }),
+  /** Puts the groups in the order of `ids`; groups not named keep their order, last. */
+  const setGroupOrder = useCallback(
+    (ids: readonly string[]): Promise<boolean> =>
+      update((doc) => ({ ...doc, groups: sortByProjectOrder(doc.groups, ids, (entry) => entry.id) })),
     [update],
   );
   /** Replaces the project display order (project keys). */
@@ -111,7 +106,7 @@ export function useGroups() {
     deleteGroup,
     moveGroup,
     moveProject,
-    reorderGroup,
+    setGroupOrder,
     setProjectOrder,
   };
 }

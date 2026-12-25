@@ -42,7 +42,7 @@ export const CHECKS_DISPLAYS = ["iconAndText", "icon", "none"] as const;
 export type ChecksDisplay = (typeof CHECKS_DISPLAYS)[number];
 
 /**
- * Sidebar sections, as in Paseo's sidebar grouping: by project (with Sidebar+ groups), by status bucket,
+ * Sidebar sections, as in Paseo's sidebar grouping: by project (with GroupDock groups), by status bucket,
  * or one section per label (plus Unlabelled). Pinned workspaces keep their own section in every mode.
  */
 export const GROUPINGS = ["project", "status", "label"] as const;
@@ -56,7 +56,7 @@ export type SortOrder = (typeof SORT_ORDERS)[number];
 export const PROJECT_CLICK_ACTIONS = ["off", "single"] as const;
 export type ProjectClickAction = (typeof PROJECT_CLICK_ACTIONS)[number];
 
-/** Project heading icons: the Sidebar+ icon, or Paseo's own project icon where the project has one. */
+/** Project heading icons: the GroupDock icon, or Paseo's own project icon where the project has one. */
 export const PROJECT_ICON_SOURCES = ["sidebarPlus", "paseo"] as const;
 export type ProjectIconSource = (typeof PROJECT_ICON_SOURCES)[number];
 
@@ -153,7 +153,7 @@ export const displaySettings = defineSettings({
     manualOrder: z.boolean().default(false),
     /** Clicking a project header: "off" toggles collapse; "single" opens the top workspace (the chevron toggles). */
     openTopWorkspaceOn: z.enum(PROJECT_CLICK_ACTIONS).default("off").catch("off"),
-    /** "paseo" draws Paseo's own project icon on project headings; projects without one keep their Sidebar+ icon. */
+    /** "paseo" draws Paseo's own project icon on project headings; projects without one keep their GroupDock icon. */
     projectIcons: z.enum(PROJECT_ICON_SOURCES).default("sidebarPlus").catch("sidebarPlus"),
     /** With projects on several hosts: split ungrouped projects by host and tag grouped projects with their host. */
     showHosts: z.boolean().default(true),

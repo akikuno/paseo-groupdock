@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "Projects and workspaces, organized your way"
   },
   "header": {
@@ -236,7 +236,7 @@
     "newWorkspaces": "New workspaces",
     "openTopWorkspace": "Open top workspace",
     "projectIcons": "Project icons",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "Checks",
     "rowTitle": "Row title",
@@ -307,5 +307,30 @@
     "close": "Close",
     "empty": "No workspaces to archive in this project.",
     "noMatches": "No workspaces match the filter."
+  },
+  "marks": {
+    "star": "Star",
+    "unstar": "Remove star",
+    "hide": "Hide",
+    "unhide": "Show again",
+    "starName": "Star {{name}}",
+    "unstarName": "Remove star from {{name}}",
+    "hideName": "Hide {{name}}",
+    "unhideName": "Show {{name}} again",
+    "showHidden": "Show hidden items",
+    "concealHidden": "Stop showing hidden items",
+    "allHidden": "Everything here is hidden"
+  },
+  "groupAdd": {
+    "title": "New workspace in {{name}}",
+    "pickProject": "Pick a project for the workspace",
+    "newProject": "Use another folder as a new project…",
+    "folderHint": "Open the folder to work in. Its project joins {{name}}.",
+    "path": "Folder path",
+    "open": "Open",
+    "parent": "Up one folder",
+    "noFolders": "No folders here",
+    "createIn": "Create workspace in {{name}}",
+    "moveFailed": "The workspace was created, but its project could not join the group."
   }
 }

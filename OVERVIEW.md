@@ -1,19 +1,23 @@
-Sidebar+ is a sidebar view where you create groups for your projects, or group workspaces by status or label. Workspace rows show agent status and can include branch, pull request, checks, and service details.
+GroupDock is a sidebar view where you create groups for your projects, or group workspaces by status or label. Workspace rows show agent status and can include branch, pull request, checks, and service details.
 
 ## Setup
 
 - Requires Paseo 0.16.0 or later on the daemon and the app.
-- After installing, choose **Sidebar+** in **Settings > Sidebar**. Pick the default sidebar there to switch back.
+- After installing, choose **GroupDock** in **Settings > Sidebar**. Pick the default sidebar there to switch back.
 - Select the sliders button at the top of the view to open **Display preferences**. Change row fields, text size, row height, or indentation there.
 - Available in English, Chinese (Simplified), Japanese, Korean, Spanish, French, Portuguese (Brazil), Russian, and Arabic.
 
 ## Organize
 
+- **Stars:** put a group, project, or workspace first at its own level. Point at it and press the star, or use its menu.
+- **Hide:** remove a group, project, or workspace from the list with one click. The eye button in the header shows hidden items, dimmed, to bring them back. Search also finds them.
+- **Frames:** a line and tint in the group's color run from its heading to its last row.
+- **New workspace in a group:** the + on a group heading starts a workspace in one of its projects, or in a folder you pick. A project that is new to the sidebar joins the group.
 - **Groups and subgroups:** put projects in groups, one subgroup level deep, each with a color and an icon or emoji.
 - **Drag to arrange:** reorder groups, subgroups, projects, and Pinned workspaces, or drag a project into another group. On touch, long-press first.
 - **Collapse:** collapsed groups and projects show a count, plus a status dot when work needs attention or is running. Collapse all in the header folds or opens every section at once. Sections can also start collapsed.
 - **Open top workspace:** optional. A click on a project name opens its top workspace, and the chevron folds the project.
-- **Project icons:** optional. Project names show Paseo's own project icon, uploaded in Paseo's project settings or found in the repository, in place of the Sidebar+ icon. Projects without one keep their Sidebar+ icon.
+- **Project icons:** optional. Project names show Paseo's own project icon, uploaded in Paseo's project settings or found in the repository, in place of the GroupDock icon. Projects without one keep their GroupDock icon.
 - **Group by:** project, status, or label.
 - **Order:** by name, last activity, or creation date, or Manual to drag workspaces into a saved order. In Manual, New workspaces picks where undragged ones sit.
 - **Caps:** show the newest few workspaces per project or label section, and hide ones untouched for a set number of days. The rest sit behind a Show more row, the header count stays the full one, the open workspace always shows, and searching or filtering ignores the caps.
@@ -54,3 +58,4 @@ Sidebar+ is a sidebar view where you create groups for your projects, or group w
 - Groups, project order, heading colors and icons, display preferences, and manual workspace and Pinned order are saved in plugin settings on the Paseo host and shared by its devices.
 - Filters and collapsed state are saved on each device.
 - Contacts no service outside Paseo. Pull request links open in your browser.
+- When you pick a folder for a new workspace, lists the folder names on the host. It creates the workspace only when you confirm.

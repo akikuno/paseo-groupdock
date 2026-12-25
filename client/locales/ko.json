@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "프로젝트와 워크스페이스를 원하는 대로 정리"
   },
   "header": {
@@ -236,7 +236,7 @@
     "newWorkspaces": "새 워크스페이스",
     "openTopWorkspace": "맨 위 워크스페이스 열기",
     "projectIcons": "프로젝트 아이콘",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "검사",
     "rowTitle": "행 제목",
@@ -307,5 +307,30 @@
     "close": "닫기",
     "empty": "이 프로젝트에 보관할 워크스페이스가 없습니다.",
     "noMatches": "필터와 일치하는 워크스페이스가 없습니다."
+  },
+  "marks": {
+    "star": "별표 추가",
+    "unstar": "별표 제거",
+    "hide": "숨기기",
+    "unhide": "다시 표시",
+    "starName": "{{name}}에 별표 추가",
+    "unstarName": "{{name}}에서 별표 제거",
+    "hideName": "{{name}} 숨기기",
+    "unhideName": "{{name}} 다시 표시",
+    "showHidden": "숨긴 항목 표시",
+    "concealHidden": "숨긴 항목 표시 안 함",
+    "allHidden": "모두 숨겨져 있습니다"
+  },
+  "groupAdd": {
+    "title": "{{name}}에 새 워크스페이스",
+    "pickProject": "워크스페이스를 만들 프로젝트 선택",
+    "newProject": "다른 폴더를 새 프로젝트로 사용…",
+    "folderHint": "작업할 폴더를 여세요. 프로젝트가 {{name}}에 추가됩니다.",
+    "path": "폴더 경로",
+    "open": "열기",
+    "parent": "상위 폴더",
+    "noFolders": "폴더가 없습니다",
+    "createIn": "{{name}}에 워크스페이스 만들기",
+    "moveFailed": "워크스페이스를 만들었지만 프로젝트를 그룹에 추가하지 못했습니다."
   }
 }

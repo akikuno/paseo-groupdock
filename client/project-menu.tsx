@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import type { ProjectTarget } from "./move-project";
 import { useT } from "./i18n";
+import { MarkMenuItems } from "./mark-buttons";
 import { MenuItem } from "./workspace-actions";
 
 export interface ProjectMenuTarget extends ProjectTarget {
@@ -53,7 +54,7 @@ function ProjectItems({
 }
 
 /**
- * A project's ⋯ actions: new workspace, copy path, edit (Sidebar+ icon and color), move to group, archive workspaces (bulk sheet). Project settings, open in new
+ * A project's ⋯ actions: new workspace, copy path, edit (GroupDock icon and color), move to group, archive workspaces (bulk sheet). Project settings, open in new
  * window, open in file manager, and remove project are not available to plugins in SDK 0.17.3.
  */
 export function ProjectMenuModal({
@@ -67,7 +68,7 @@ export function ProjectMenuModal({
 }: {
   project: ProjectMenuTarget | null;
   onNewWorkspace(reference: ProjectRef): void;
-  /** Opens the Sidebar+ project appearance editor (icon and color). */
+  /** Opens the GroupDock project appearance editor (icon and color). */
   onEdit(project: ProjectTarget): void;
   onMove(project: ProjectTarget): void;
   /** Opens the bulk archive sheet; nothing archives from the menu itself. */
@@ -139,6 +140,7 @@ export function ProjectMenuModal({
               onPress={() => onMove({ key: project.key, title: project.title })}
               theme={theme}
             />
+            <MarkMenuItems kind="projects" id={project.key} disabled={busy} onDone={onClose} theme={theme} />
             <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 6 }} />
             <MenuItem
               label={t("projectMenu.archiveWorkspaces")}

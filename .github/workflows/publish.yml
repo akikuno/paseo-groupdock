@@ -1,0 +1,51 @@
+name: Publish GroupDock
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - name: Match the release tag to the package version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
+      - run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: paseo-groupdock-*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    # npm needs one manual publish before it accepts this workflow as a trusted publisher.
+    if: github.event_name == 'release' && !github.event.release.prerelease && github.event.release.tag_name != 'v0.1.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-package
+      - run: npm publish ./paseo-groupdock-*.tgz --access public --provenance --ignore-scripts

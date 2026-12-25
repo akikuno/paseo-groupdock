@@ -7,6 +7,7 @@ import type { CollapseControls } from "./collapse";
 import { Button } from "./group-editor";
 import { useGroups } from "./groups";
 import { useT } from "./i18n";
+import { MarkMenuItems } from "./mark-buttons";
 import { MenuItem } from "./workspace-actions";
 
 type Page = "menu" | "delete";
@@ -83,6 +84,7 @@ export function GroupMenuModal({
           <>
             <MenuItem label={t("groupMenu.editSubgroup")} icon="Pencil" disabled={busy} onPress={() => onEdit(group)} theme={theme} />
             <MenuItem label={t("common.moveToGroup")} icon="FolderInput" disabled={busy} onPress={() => onMove(group)} theme={theme} />
+            <MarkMenuItems kind="groups" id={group.id} disabled={busy} onDone={onClose} theme={theme} />
             <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 6 }} />
             <MenuItem
               label={t("groupMenu.deleteSubgroup")}
@@ -119,6 +121,7 @@ export function GroupMenuModal({
               onPress={() => void run(() => setCollapsed("projects", projectKeys, false))}
               theme={theme}
             />
+            <MarkMenuItems kind="groups" id={group.id} disabled={busy} onDone={onClose} theme={theme} />
             <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 6 }} />
             <MenuItem
               label={t("groupMenu.deleteGroup")}

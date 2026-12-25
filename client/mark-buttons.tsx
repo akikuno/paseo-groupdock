@@ -1,0 +1,150 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import { Icon } from "@getpaseo/plugin/client/ui";
+import { useContext, useState } from "react";
+import { Pressable, View } from "react-native";
+import type { MarkKind } from "../shared/marks";
+import { useT } from "./i18n";
+import { MarksContext, useMarks } from "./marks";
+import { MenuItem } from "./workspace-actions";
+
+/** Star color, on every theme. */
+const STAR_COLOR = "#eab308";
+const BUTTON = 24;
+
+function MarkButton({
+  icon,
+  label,
+  color,
+  onPress,
+  onHoverChange,
+  theme,
+}: {
+  icon: string;
+  label: string;
+  color?: string;
+  onPress(): void;
+  onHoverChange(hovered: boolean): void;
+  theme: PluginTheme;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onHoverIn={() => {
+        setHovered(true);
+        onHoverChange(true);
+      }}
+      onHoverOut={() => {
+        setHovered(false);
+        onHoverChange(false);
+      }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: BUTTON,
+        height: BUTTON,
+        borderRadius: 6,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: pressed || hovered ? theme.colors.border : "transparent",
+      })}
+    >
+      <Icon name={icon} color={color ?? (hovered ? theme.colors.foreground : theme.colors.foregroundMuted)} size={14} />
+    </Pressable>
+  );
+}
+
+/**
+ * One-click star and hide buttons of a heading or workspace row. They show while the row is hovered;
+ * a star that is set, and the button that shows a hidden item again, always show. Touch has no hover,
+ * so there the same actions are in the ⋯ menu (`MarkMenuItems`).
+ */
+export function MarkButtons({
+  kind,
+  id,
+  name,
+  visible,
+  onHoverChange,
+  theme,
+}: {
+  kind: MarkKind;
+  id: string;
+  name: string;
+  /** The row is hovered. */
+  visible: boolean;
+  /** The buttons report their own hover, since hovering them fires the row's hover-out on web. */
+  onHoverChange(hovered: boolean): void;
+  theme: PluginTheme;
+}) {
+  const t = useT();
+  const { has, toggle } = useContext(MarksContext);
+  const starred = has("starred", kind, id);
+  const hidden = has("hidden", kind, id);
+  if (!visible && !starred && !hidden) return null;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", marginVertical: -3 }}>
+      {visible || starred ? (
+        <MarkButton
+          icon="Star"
+          label={t(starred ? "marks.unstarName" : "marks.starName", { name })}
+          color={starred ? STAR_COLOR : undefined}
+          onPress={() => void toggle("starred", kind, id)}
+          onHoverChange={onHoverChange}
+          theme={theme}
+        />
+      ) : null}
+      {visible || hidden ? (
+        <MarkButton
+          icon={hidden ? "Eye" : "EyeOff"}
+          label={t(hidden ? "marks.unhideName" : "marks.hideName", { name })}
+          onPress={() => void toggle("hidden", kind, id)}
+          onHoverChange={onHoverChange}
+          theme={theme}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The star and hide items of a ⋯ menu, for touch and keyboard. */
+export function MarkMenuItems({
+  kind,
+  id,
+  disabled,
+  onDone,
+  theme,
+}: {
+  kind: MarkKind;
+  id: string;
+  disabled: boolean;
+  /** Runs once the change is saved. */
+  onDone(): void;
+  theme: PluginTheme;
+}) {
+  const t = useT();
+  const { has, toggle } = useMarks();
+  const starred = has("starred", kind, id);
+  const hidden = has("hidden", kind, id);
+  const run = async (mark: "starred" | "hidden") => {
+    if (await toggle(mark, kind, id)) onDone();
+  };
+  return (
+    <>
+      <MenuItem
+        label={t(starred ? "marks.unstar" : "marks.star")}
+        icon="Star"
+        iconColor={starred ? STAR_COLOR : undefined}
+        disabled={disabled}
+        onPress={() => void run("starred")}
+        theme={theme}
+      />
+      <MenuItem
+        label={t(hidden ? "marks.unhide" : "marks.hide")}
+        icon={hidden ? "Eye" : "EyeOff"}
+        disabled={disabled}
+        onPress={() => void run("hidden")}
+        theme={theme}
+      />
+    </>
+  );
+}

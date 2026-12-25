@@ -6,8 +6,9 @@ import type { HostColor } from "../shared/display-settings";
 import type { Appearance } from "../shared/appearance";
 import { GROUP_COLORS, type Group, type GroupColor, type GroupIcon } from "../shared/groups";
 import { type GroupDraft, useGroups } from "./groups";
-import { CountColumn } from "./count-chip";
+import { CountChip } from "./count-chip";
 import { LIST_INSET } from "../shared/display-settings";
+import { MarkButtons } from "./mark-buttons";
 import { UrgentDot } from "./urgent-status";
 import { useT } from "./i18n";
 
@@ -539,7 +540,9 @@ export function GroupHeader({
   count,
   onToggle,
   onMenu,
+  onAdd,
   status = null,
+  band = false,
   tight = false,
   pressProps,
   theme,
@@ -547,6 +550,8 @@ export function GroupHeader({
   lineHeight,
 }: {
   group: Group;
+  /** A top-level group: even space above and below, inside the group's colored band. */
+  band?: boolean;
   /** First in its parent group (a subgroup): less space above. */
   tight?: boolean;
   collapsed: boolean;
@@ -555,6 +560,8 @@ export function GroupHeader({
   status?: WorkspaceIndicator | null;
   onToggle(): void;
   onMenu(): void;
+  /** Starts a new workspace whose project belongs to this group. */
+  onAdd(): void;
   /** Long-press handling for the heading (drag arming on touch). */
   pressProps?: { onLongPress?(): void; onPressOut?(): void; delayLongPress?: number };
   theme: PluginTheme;
@@ -565,6 +572,8 @@ export function GroupHeader({
   const [hovered, setHovered] = useState(false);
   // On web, hovering the nested button fires the heading's hover-out, so the button tracks its own hover too.
   const [buttonHovered, setButtonHovered] = useState(false);
+  const [addHovered, setAddHovered] = useState(false);
+  const [marksHovered, setMarksHovered] = useState(false);
   const color = groupColorValue(group.color, theme);
   const showActions = SHOW_ACTIONS_ALWAYS || hovered || buttonHovered;
   return (
@@ -582,8 +591,8 @@ export function GroupHeader({
         gap: 6,
         paddingLeft: LIST_INSET,
         paddingRight: 8,
-        paddingTop: tight ? 4 : 16,
-        paddingBottom: 4,
+        paddingTop: band ? 7 : tight ? 4 : 16,
+        paddingBottom: band ? 7 : 4,
       }}
     >
       <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} color={theme.colors.foregroundMuted} size={fontSize} />
@@ -607,8 +616,35 @@ export function GroupHeader({
         {group.name}
       </Text>
       {collapsed ? <UrgentDot indicator={status} theme={theme} /> : null}
-      {/* 2px before ⋯, as between the view header buttons: the count centers under the new group button. */}
-      <CountColumn count={count} theme={theme} marginRight={2 - 6} />
+      <MarkButtons
+        kind="groups"
+        id={group.id}
+        name={group.name}
+        visible={hovered || buttonHovered || addHovered || marksHovered}
+        onHoverChange={setMarksHovered}
+        theme={theme}
+      />
+      {/* Same cluster as a project heading: count, +, ⋯, 2px apart. */}
+      <CountChip count={count} theme={theme} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("a11y.newWorkspaceIn", { name: group.name })}
+        onHoverIn={() => setAddHovered(true)}
+        onHoverOut={() => setAddHovered(false)}
+        onPress={onAdd}
+        style={({ pressed }) => ({
+          width: 28,
+          height: 28,
+          marginVertical: -3,
+          marginHorizontal: 2 - 6,
+          borderRadius: 6,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: pressed || addHovered ? theme.colors.surface2 : "transparent",
+        })}
+      >
+        <Icon name="Plus" color={addHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={14} />
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("a11y.groupActions", { name: group.name })}

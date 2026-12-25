@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "المشاريع ومساحات العمل، منظّمة على طريقتك"
   },
   "header": {
@@ -260,7 +260,7 @@
     "newWorkspaces": "مساحات عمل جديدة",
     "openTopWorkspace": "فتح أول مساحة عمل",
     "projectIcons": "أيقونات المشاريع",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "الفحوص",
     "rowTitle": "عنوان الصف",
@@ -347,5 +347,30 @@
     "close": "إغلاق",
     "empty": "لا توجد مساحات عمل للأرشفة في هذا المشروع.",
     "noMatches": "لا توجد مساحات عمل مطابقة للتصفية."
+  },
+  "marks": {
+    "star": "إضافة نجمة",
+    "unstar": "إزالة النجمة",
+    "hide": "إخفاء",
+    "unhide": "إظهار مجددًا",
+    "starName": "إضافة نجمة إلى {{name}}",
+    "unstarName": "إزالة النجمة من {{name}}",
+    "hideName": "إخفاء {{name}}",
+    "unhideName": "إظهار {{name}} مجددًا",
+    "showHidden": "إظهار العناصر المخفية",
+    "concealHidden": "إيقاف إظهار العناصر المخفية",
+    "allHidden": "كل شيء هنا مخفي"
+  },
+  "groupAdd": {
+    "title": "مساحة عمل جديدة في {{name}}",
+    "pickProject": "اختر مشروعًا لمساحة العمل",
+    "newProject": "استخدام مجلد آخر كمشروع جديد…",
+    "folderHint": "افتح مجلد العمل. سينضم مشروعه إلى {{name}}.",
+    "path": "مسار المجلد",
+    "open": "فتح",
+    "parent": "المجلد الأعلى",
+    "noFolders": "لا توجد مجلدات هنا",
+    "createIn": "إنشاء مساحة عمل في {{name}}",
+    "moveFailed": "أُنشئت مساحة العمل، لكن تعذّر ضم مشروعها إلى المجموعة."
   }
 }

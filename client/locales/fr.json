@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "Projets et espaces de travail, organisés à votre façon"
   },
   "header": {
@@ -236,7 +236,7 @@
     "newWorkspaces": "Nouveaux espaces",
     "openTopWorkspace": "Ouvrir le premier espace",
     "projectIcons": "Icônes de projet",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "Vérifications",
     "rowTitle": "Titre de ligne",
@@ -307,5 +307,30 @@
     "close": "Fermer",
     "empty": "Aucun espace de travail à archiver dans ce projet.",
     "noMatches": "Aucun espace de travail ne correspond au filtre."
+  },
+  "marks": {
+    "star": "Ajouter une étoile",
+    "unstar": "Retirer l’étoile",
+    "hide": "Masquer",
+    "unhide": "Réafficher",
+    "starName": "Ajouter une étoile à {{name}}",
+    "unstarName": "Retirer l’étoile de {{name}}",
+    "hideName": "Masquer {{name}}",
+    "unhideName": "Réafficher {{name}}",
+    "showHidden": "Afficher les éléments masqués",
+    "concealHidden": "Ne plus afficher les éléments masqués",
+    "allHidden": "Tout est masqué ici"
+  },
+  "groupAdd": {
+    "title": "Nouvel espace de travail dans {{name}}",
+    "pickProject": "Choisissez un projet pour l’espace de travail",
+    "newProject": "Utiliser un autre dossier comme nouveau projet…",
+    "folderHint": "Ouvrez le dossier de travail. Son projet rejoindra {{name}}.",
+    "path": "Chemin du dossier",
+    "open": "Ouvrir",
+    "parent": "Dossier parent",
+    "noFolders": "Aucun dossier ici",
+    "createIn": "Créer un espace de travail dans {{name}}",
+    "moveFailed": "L’espace de travail a été créé, mais son projet n’a pas pu rejoindre le groupe."
   }
 }

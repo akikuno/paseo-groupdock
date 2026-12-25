@@ -1,8 +1,11 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { listFolders } from "./server/folders";
 import { projectIcon } from "./server/project-icon";
 import { appearanceSettings } from "./shared/appearance";
 import { displaySettings } from "./shared/display-settings";
+import { listFoldersRpc } from "./shared/folders";
 import { groupsSettings } from "./shared/groups";
+import { marksSettings } from "./shared/marks";
 import { pinnedOrderSettings } from "./shared/pinned-order";
 import { projectIconRpc } from "./shared/project-icon";
 import { workspaceOrderSettings } from "./shared/workspace-order";
@@ -13,6 +16,8 @@ export default function contribute(server: PluginServerContext) {
   server.registerSettings(displaySettings);
   server.registerSettings(workspaceOrderSettings);
   server.registerSettings(pinnedOrderSettings);
+  server.registerSettings(marksSettings);
   server.handle(projectIconRpc, projectIcon);
+  server.handle(listFoldersRpc, listFolders);
   return () => {};
 }

@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "プロジェクトとワークスペースを自分好みに整理"
   },
   "header": {
@@ -236,7 +236,7 @@
     "newWorkspaces": "新しいワークスペース",
     "openTopWorkspace": "先頭のワークスペースを開く",
     "projectIcons": "プロジェクトのアイコン",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "チェック",
     "rowTitle": "行のタイトル",
@@ -307,5 +307,30 @@
     "close": "閉じる",
     "empty": "このプロジェクトにアーカイブできるワークスペースはありません。",
     "noMatches": "条件に一致するワークスペースはありません。"
+  },
+  "marks": {
+    "star": "スターを付ける",
+    "unstar": "スターを外す",
+    "hide": "非表示にする",
+    "unhide": "再表示する",
+    "starName": "{{name}}にスターを付ける",
+    "unstarName": "{{name}}のスターを外す",
+    "hideName": "{{name}}を非表示にする",
+    "unhideName": "{{name}}を再表示する",
+    "showHidden": "非表示の項目を表示",
+    "concealHidden": "非表示の項目を隠す",
+    "allHidden": "すべて非表示になっています"
+  },
+  "groupAdd": {
+    "title": "「{{name}}」に新規ワークスペース",
+    "pickProject": "ワークスペースを作成するプロジェクトを選択",
+    "newProject": "別のフォルダを新しいプロジェクトとして追加…",
+    "folderHint": "作業するフォルダを開いてください。そのフォルダは「{{name}}」グループのプロジェクトになります。",
+    "path": "フォルダのパス",
+    "open": "開く",
+    "parent": "上のフォルダへ",
+    "noFolders": "フォルダがありません",
+    "createIn": "「{{name}}」にワークスペースを作成",
+    "moveFailed": "ワークスペースは作成しましたが、プロジェクトをグループに追加できませんでした。"
   }
 }

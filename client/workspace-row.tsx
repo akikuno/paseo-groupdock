@@ -2,12 +2,14 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginSidebarViewProps, WorkspaceRef } from "@getpaseo/plugin/client";
 import { useWorkspace } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { Fragment, memo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { type DensityMetrics, type DisplaySettings, LIST_INSET, ROW_FIELDS, type RowField, densityMetrics, fieldsOnLine } from "../shared/display-settings";
 import { CountChip } from "./count-chip";
 import { useT } from "./i18n";
 import { useLabelFieldValues } from "./label-fields";
+import { MarkButtons } from "./mark-buttons";
+import { MarksContext } from "./marks";
 import { usePullRequestFieldValues } from "./pull-request-fields";
 import { useRunningAgentCount } from "./running-agents";
 import { useServiceFieldValues } from "./service-fields";
@@ -148,6 +150,10 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   const [hovered, setHovered] = useState(false);
   // On web, hovering the nested button fires the row's hover-out, so the button tracks its own hover too.
   const [buttonHovered, setButtonHovered] = useState(false);
+  const [marksHovered, setMarksHovered] = useState(false);
+  const rowHovered = hovered || buttonHovered || marksHovered;
+  /** Hidden rows render only while hidden items are shown: dimmed. */
+  const markedHidden = useContext(MarksContext).has("hidden", "workspaces", reference.key);
   const showMenu = SHOW_MENU_ALWAYS || hovered || buttonHovered;
   const titleSource = settings.title;
   const workspace = useWorkspace(reference, (item) => ({
@@ -213,7 +219,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         justifyContent: "center",
         gap: metrics.lineGap,
         backgroundColor: active ? theme.colors.surface2 : "transparent",
-        opacity: archiving ? 0.6 : 1,
+        opacity: archiving ? 0.6 : markedHidden ? 0.5 : 1,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: DOT_GAP }}>
@@ -248,6 +254,17 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <CountChip count={runningAgents} theme={theme} color={theme.colors.accent} />
           </Pressable>
         ) : null}
+        {archiving ? null : (
+          // Takes the last activity's place while the row is hovered, so the title keeps its width.
+          <MarkButtons
+            kind="workspaces"
+            id={reference.key}
+            name={workspace.label}
+            visible={rowHovered}
+            onHoverChange={setMarksHovered}
+            theme={theme}
+          />
+        )}
         {archiving ? (
           <Text
             style={{
@@ -259,7 +276,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           >
             {t("row.archiving")}
           </Text>
-        ) : lastActivity ? (
+        ) : lastActivity && !rowHovered ? (
           <Text
             style={{
               flexShrink: 0,

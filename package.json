@@ -1,31 +1,32 @@
 {
-  "name": "paseo-sidebar-plus",
-  "version": "0.5.2",
-  "description": "Organize sidebar projects into groups and subgroups, and see status, pull requests, and checks on every workspace.",
+  "name": "paseo-groupdock",
+  "version": "0.1.0",
+  "description": "A sidebar for Paseo with framed project groups, stars, one-click hiding, and new workspaces created inside a group.",
   "keywords": [
     "paseo",
     "paseo-plugin",
     "sidebar",
     "workspaces"
   ],
-  "author": "finly",
+  "author": "akikuno",
   "license": "MIT",
-  "repository": "github:finly/paseo-sidebar-plus",
-  "homepage": "https://github.com/finly/paseo-sidebar-plus#readme",
-  "bugs": "https://github.com/finly/paseo-sidebar-plus/issues",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akikuno/paseo-groupdock.git"
+  },
+  "homepage": "https://github.com/akikuno/paseo-groupdock#readme",
+  "bugs": "https://github.com/akikuno/paseo-groupdock/issues",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
-    "index.client.ts",
     "index.client.tsx",
     "index.server.ts",
-    "index.server.tsx",
     "client/",
     "server/",
     "shared/",
-    "assets/"
+    "assets/",
+    "NOTICE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -38,5 +39,8 @@
     "react-native": "0.81.5",
     "typescript": "^5.9.3",
     "zod": "^4.4.3"
-  }
+  },
+  "contributors": [
+    "finly (https://github.com/finly), author of Sidebar+"
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "Proyectos y espacios de trabajo, organizados a tu manera"
   },
   "header": {
@@ -236,7 +236,7 @@
     "newWorkspaces": "Espacios nuevos",
     "openTopWorkspace": "Abrir el primer espacio",
     "projectIcons": "Iconos de proyecto",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "Comprobaciones",
     "rowTitle": "Título de fila",
@@ -307,5 +307,30 @@
     "close": "Cerrar",
     "empty": "No hay espacios de trabajo para archivar en este proyecto.",
     "noMatches": "Ningún espacio de trabajo coincide con el filtro."
+  },
+  "marks": {
+    "star": "Destacar",
+    "unstar": "Quitar destacado",
+    "hide": "Ocultar",
+    "unhide": "Volver a mostrar",
+    "starName": "Destacar {{name}}",
+    "unstarName": "Quitar destacado de {{name}}",
+    "hideName": "Ocultar {{name}}",
+    "unhideName": "Volver a mostrar {{name}}",
+    "showHidden": "Mostrar elementos ocultos",
+    "concealHidden": "Dejar de mostrar elementos ocultos",
+    "allHidden": "Todo está oculto aquí"
+  },
+  "groupAdd": {
+    "title": "Nuevo espacio de trabajo en {{name}}",
+    "pickProject": "Elige un proyecto para el espacio de trabajo",
+    "newProject": "Usar otra carpeta como proyecto nuevo…",
+    "folderHint": "Abre la carpeta de trabajo. Su proyecto se añadirá a {{name}}.",
+    "path": "Ruta de la carpeta",
+    "open": "Abrir",
+    "parent": "Carpeta superior",
+    "noFolders": "No hay carpetas",
+    "createIn": "Crear espacio de trabajo en {{name}}",
+    "moveFailed": "Se creó el espacio de trabajo, pero su proyecto no se pudo añadir al grupo."
   }
 }

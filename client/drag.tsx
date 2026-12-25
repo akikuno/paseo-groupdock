@@ -425,7 +425,7 @@ export function useDragController({
       insertionY(index: number, draggedId: string): number | null {
         const others = live.current.groupIds.filter((id) => id !== draggedId);
         const before = others[index];
-        if (before) return (layout.groups.get(before)?.y ?? 0) + 6;
+        if (before) return (layout.groups.get(before)?.y ?? 0) - 4;
         const last = layout.groups.get(others[others.length - 1] ?? "");
         return last ? last.y + last.height : null;
       },
@@ -578,9 +578,12 @@ export function DragBlock({
   raised,
   onLayout,
   theme,
+  style,
   children,
 }: {
   drag: DragController;
+  /** Look of the block at rest (a group's frame). */
+  style?: ViewStyle;
   /** This block is the one being dragged. */
   lifted: boolean;
   /** Stack above siblings (a group holding the dragged project). */
@@ -592,7 +595,8 @@ export function DragBlock({
   return (
     <Animated.View
       onLayout={onLayout}
-      style={
+      style={[
+        style,
         lifted
           ? {
               zIndex: 10,
@@ -603,8 +607,8 @@ export function DragBlock({
             }
           : raised
             ? { zIndex: 10 }
-            : undefined
-      }
+            : undefined,
+      ]}
     >
       {children}
     </Animated.View>

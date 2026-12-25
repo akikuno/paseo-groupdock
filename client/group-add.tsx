@@ -1,0 +1,248 @@
+import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
+import { type ProjectRef, usePaseo, useProject, useRpc } from "@getpaseo/plugin/client";
+import { Modal, TextInput } from "@getpaseo/plugin/client/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { listFoldersRpc } from "../shared/folders";
+import type { Group } from "../shared/groups";
+import { Button } from "./group-editor";
+import { useT } from "./i18n";
+import { MenuItem } from "./workspace-actions";
+
+/** A workspace just created from a group's + button, waiting to be listed so its project can join the group. */
+export interface CreatedInGroup {
+  groupId: string;
+  workspaceId: string;
+  projectId: string | null;
+}
+
+export interface GroupAddProject {
+  key: string;
+  title: string;
+  ref: ProjectRef;
+}
+
+type Folders = RpcOutput<typeof listFoldersRpc>;
+
+function errorText(failure: unknown): string {
+  return failure instanceof Error ? failure.message : String(failure);
+}
+
+function Caption({ text, theme }: { text: string; theme: PluginTheme }) {
+  return (
+    <Text
+      style={{ color: theme.colors.foregroundMuted, fontSize: 12, lineHeight: 17, paddingHorizontal: 10, paddingVertical: 4 }}
+    >
+      {text}
+    </Text>
+  );
+}
+
+/** Folder above a project's root, on Windows or POSIX paths; null when there is none. */
+function folderAbove(rootPath: string | null | undefined): string | null {
+  const above = rootPath?.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
+  if (!above) return null;
+  return /^[a-z]:$/i.test(above) ? `${above}\\` : above;
+}
+
+/** The folder picker, starting in the folder that holds `reference`'s project. */
+function FolderPickerBeside({ reference, ...rest }: { reference: ProjectRef } & Omit<Parameters<typeof FolderPicker>[0], "start">) {
+  const rootPath = useProject(reference, (project) => project.rootPath);
+  return <FolderPicker {...rest} start={folderAbove(rootPath)} />;
+}
+
+/** Folder browser: starts beside the group's projects, and creates a workspace in the folder shown. */
+function FolderPicker({
+  group,
+  start,
+  onCreated,
+  theme,
+}: {
+  group: Group;
+  /** Where browsing starts; null: the home folder. */
+  start: string | null;
+  onCreated(created: CreatedInGroup): void;
+  theme: PluginTheme;
+}) {
+  const t = useT();
+  const paseo = usePaseo();
+  const listFolders = useRpc(listFoldersRpc);
+  const [current, setCurrent] = useState<Folders | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** Only the latest request may change what is shown. */
+  const request = useRef(0);
+
+  const open = useCallback(
+    async (path: string | null, fallback = false) => {
+      const id = ++request.current;
+      setError(null);
+      try {
+        const next = await listFolders({ path }).catch((failure: unknown) => {
+          if (!fallback) throw failure;
+          return listFolders({ path: null });
+        });
+        if (id !== request.current) return;
+        setCurrent(next);
+        setDraft(next.path);
+      } catch (failure) {
+        if (id === request.current) setError(errorText(failure));
+      }
+    },
+    [listFolders],
+  );
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    void open(start, true);
+  }, [open, start]);
+
+  const create = async () => {
+    if (!current?.path) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const workspace = await paseo.workspaces.create({ source: { kind: "directory", path: current.path } });
+      onCreated({ groupId: group.id, workspaceId: workspace.id, projectId: workspace.projectId });
+    } catch (failure) {
+      setError(errorText(failure));
+      setBusy(false);
+    }
+  };
+  /** Typed but not opened yet: the button must not create in a folder other than the one in the field. */
+  const pendingPath = draft.trim() !== (current?.path ?? "");
+  const folderName = current?.path.split(/[\\/]/).filter(Boolean).pop() ?? "";
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Caption text={t("groupAdd.folderHint", { name: group.name })} theme={theme} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10 }}>
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          onSubmitEditing={() => void open(draft)}
+          accessibilityLabel={t("groupAdd.path")}
+          placeholder={t("groupAdd.path")}
+          placeholderTextColor={theme.colors.foregroundMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!busy}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: 32,
+            paddingVertical: 0,
+            paddingHorizontal: 8,
+            borderRadius: 6,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface1,
+            color: theme.colors.foreground,
+            fontSize: 13,
+          }}
+        />
+        <Button label={t("groupAdd.open")} disabled={busy || !pendingPath} onPress={() => void open(draft)} theme={theme} />
+      </View>
+      <ScrollView nestedScrollEnabled style={{ height: 220, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, marginHorizontal: 10 }}>
+        {current && current.parent !== null ? (
+          <MenuItem
+            label={t("groupAdd.parent")}
+            icon="CornerLeftUp"
+            disabled={busy}
+            onPress={() => void open(current.parent)}
+            theme={theme}
+          />
+        ) : null}
+        {current?.folders.map((folder) => (
+          <MenuItem
+            key={folder.path}
+            label={folder.name}
+            icon="Folder"
+            disabled={busy}
+            onPress={() => void open(folder.path)}
+            theme={theme}
+          />
+        ))}
+        {current && current.folders.length === 0 ? <Caption text={t("groupAdd.noFolders")} theme={theme} /> : null}
+      </ScrollView>
+      {error ? (
+        <Text style={{ color: theme.colors.statusDanger, fontSize: 12, paddingHorizontal: 10 }}>{error}</Text>
+      ) : null}
+      <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 10, paddingTop: 4 }}>
+        <Button
+          label={folderName ? t("groupAdd.createIn", { name: folderName }) : t("common.create")}
+          tone="primary"
+          disabled={busy || pendingPath || !current?.path}
+          onPress={() => void create()}
+          theme={theme}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A group's + button: a new workspace in one of the group's projects, or in a folder, whose project
+ * then joins the group.
+ */
+export function GroupAddModal({
+  group,
+  projects,
+  onNewWorkspace,
+  onCreated,
+  onClose,
+  theme,
+}: {
+  group: Group | null;
+  /** The group's projects, its subgroups' included. */
+  projects: readonly GroupAddProject[];
+  onNewWorkspace(reference: ProjectRef): void;
+  onCreated(created: CreatedInGroup): void;
+  onClose(): void;
+  theme: PluginTheme;
+}) {
+  const t = useT();
+  const [browsing, setBrowsing] = useState(false);
+  useEffect(() => setBrowsing(false), [group?.id]);
+  const showFolders = browsing || projects.length === 0;
+  return (
+    <Modal
+      title={t("groupAdd.title", { name: group?.name ?? "" })}
+      open={group !== null}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Modal.Content contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 12, gap: 2 }}>
+        {group && !showFolders ? (
+          <>
+            <Caption text={t("groupAdd.pickProject")} theme={theme} />
+            {projects.map((project) => (
+              <MenuItem
+                key={project.key}
+                label={project.title}
+                icon="Plus"
+                onPress={() => {
+                  onClose();
+                  onNewWorkspace(project.ref);
+                }}
+                theme={theme}
+              />
+            ))}
+            <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 6 }} />
+            <MenuItem label={t("groupAdd.newProject")} icon="FolderPlus" onPress={() => setBrowsing(true)} theme={theme} />
+          </>
+        ) : null}
+        {group && showFolders ? (
+          projects.length > 0 ? (
+            <FolderPickerBeside key={group.id} reference={projects[0].ref} group={group} onCreated={onCreated} theme={theme} />
+          ) : (
+            <FolderPicker key={group.id} start={null} group={group} onCreated={onCreated} theme={theme} />
+          )
+        ) : null}
+      </Modal.Content>
+    </Modal>
+  );
+}

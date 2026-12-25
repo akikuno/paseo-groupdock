@@ -1,0 +1,33 @@
+import { useSettings } from "@getpaseo/plugin/client";
+import { createContext, useCallback, useMemo } from "react";
+import { toggleEntry } from "../shared/filters";
+import { EMPTY_MARKS, type Mark, type MarkKind, marksSettings } from "../shared/marks";
+
+/** Host-scoped stars and hidden items, with lookups and a toggle. */
+export function useMarks() {
+  const state = useSettings(marksSettings);
+  const values = state.status === "ready" ? state.values : EMPTY_MARKS;
+  const sets = useMemo(() => {
+    const of = (mark: Mark) => ({
+      groups: new Set(values[mark].groups),
+      projects: new Set(values[mark].projects),
+      workspaces: new Set(values[mark].workspaces),
+    });
+    return { starred: of("starred"), hidden: of("hidden") };
+  }, [values]);
+  const has = useCallback((mark: Mark, kind: MarkKind, id: string) => sets[mark][kind].has(id), [sets]);
+  const toggle = useCallback(
+    (mark: Mark, kind: MarkKind, id: string): Promise<boolean> => {
+      if (state.status !== "ready") return Promise.resolve(false);
+      const lists = state.values[mark];
+      return state.save({ ...state.values, [mark]: { ...lists, [kind]: toggleEntry(lists[kind], id) } }, state.revision);
+    },
+    [state],
+  );
+  return useMemo(() => ({ has, toggle }), [has, toggle]);
+}
+
+export type Marks = ReturnType<typeof useMarks>;
+
+/** The view's marks, shared with every heading and row so each does not read the settings itself. */
+export const MarksContext = createContext<Marks>({ has: () => false, toggle: () => Promise.resolve(false) });

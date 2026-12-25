@@ -1,46 +1,43 @@
 {
-  "id": "sidebar-plus",
-  "name": "Sidebar+",
-  "description": "Organize sidebar projects into groups and subgroups, and see status, pull requests, and checks on every workspace.",
+  "id": "paseo-groupdock",
+  "name": "GroupDock",
+  "description": "A sidebar for Paseo with framed project groups, stars, one-click hiding, and new workspaces created inside a group.",
   "translations": {
     "ar": {
-      "description": "نظّم مشاريع الشريط الجانبي في مجموعات ومجموعات فرعية، واطّلع على الحالة وطلبات الدمج والفحوص لكل مساحة عمل."
+      "description": "شريط جانبي لـ Paseo بمجموعات مشاريع مؤطّرة ونجوم وإخفاء بنقرة واحدة وإنشاء مساحات عمل داخل المجموعة مباشرة."
     },
     "es": {
-      "description": "Organiza los proyectos de la barra lateral en grupos y subgrupos, y ve el estado, los pull requests y las comprobaciones de cada espacio de trabajo."
+      "description": "Una barra lateral para Paseo con grupos de proyectos enmarcados, estrellas, ocultación con un clic y espacios de trabajo creados dentro de un grupo."
     },
     "fr": {
-      "description": "Organisez les projets de la barre latérale en groupes et sous-groupes, et voyez le statut, les pull requests et les vérifications de chaque espace de travail."
+      "description": "Une barre latérale pour Paseo avec des groupes de projets encadrés, des étoiles, le masquage en un clic et la création d’espaces de travail dans un groupe."
     },
     "ja": {
-      "description": "サイドバーのプロジェクトをグループとサブグループに整理し、各ワークスペースのステータス、プルリクエスト、チェックを確認できます。"
+      "description": "プロジェクトを色付きの枠でグループ化するPaseo用サイドバー。スター、1クリックでの非表示、グループ内でのワークスペース作成に対応します。",
+      "media": [
+        "assets/overview-ja.png",
+        "assets/hidden-ja.png",
+        "assets/add-ja.png"
+      ]
     },
     "ko": {
-      "description": "사이드바 프로젝트를 그룹과 하위 그룹으로 정리하고, 각 워크스페이스의 상태, 풀 리퀘스트, 검사를 확인하세요."
+      "description": "프로젝트를 색 테두리 그룹으로 묶는 Paseo 사이드바. 별표, 클릭 한 번으로 숨기기, 그룹 안에서 워크스페이스 만들기를 지원합니다."
     },
     "pt-BR": {
-      "description": "Organize os projetos da barra lateral em grupos e subgrupos e veja o status, os pull requests e as verificações de cada workspace."
+      "description": "Uma barra lateral para o Paseo com grupos de projetos emoldurados, estrelas, ocultação com um clique e workspaces criados dentro de um grupo."
     },
     "ru": {
-      "description": "Распределяйте проекты боковой панели по группам и подгруппам и смотрите статус, pull request и проверки для каждого рабочего пространства."
+      "description": "Боковая панель для Paseo: группы проектов в цветных рамках, звёзды, скрытие одним щелчком и создание рабочих пространств прямо в группе."
     },
     "zh-CN": {
-      "description": "把侧边栏项目整理成分组和子分组，并在每个工作区查看状态、拉取请求和检查。"
+      "description": "Paseo 侧边栏：用彩色边框划分项目分组，支持星标、一键隐藏，以及直接在分组中新建工作区。"
     }
   },
   "icon": "assets/icon.png",
   "media": [
-    "assets/00-thumbnail.png",
-    "assets/sidebar-plus-demo.mp4",
-    "assets/01-hero.png",
-    "assets/02-collapsed.png",
-    "assets/03-group-editor.png",
-    "assets/04-display-preferences.png",
-    "assets/05-group-by-status.png",
-    "assets/06-search.png",
-    "assets/07-workspace-menu.png",
-    "assets/08-labels-picker.png",
-    "assets/09-bulk-archive.png"
+    "assets/overview-en.png",
+    "assets/hidden-en.png",
+    "assets/add-en.png"
   ],
   "requirements": {
     "paseo": ">=0.16.0"

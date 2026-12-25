@@ -1,6 +1,6 @@
 {
   "view": {
-    "title": "Sidebar+",
+    "title": "GroupDock",
     "description": "Projetos e espaços de trabalho, organizados do seu jeito"
   },
   "header": {
@@ -236,7 +236,7 @@
     "newWorkspaces": "Espaços novos",
     "openTopWorkspace": "Abrir o primeiro espaço",
     "projectIcons": "Ícones de projeto",
-    "sidebarPlus": "Sidebar+",
+    "sidebarPlus": "GroupDock",
     "paseo": "Paseo",
     "checks": "Verificações",
     "rowTitle": "Título da linha",
@@ -307,5 +307,30 @@
     "close": "Fechar",
     "empty": "Nenhum workspace para arquivar neste projeto.",
     "noMatches": "Nenhum workspace corresponde ao filtro."
+  },
+  "marks": {
+    "star": "Adicionar estrela",
+    "unstar": "Remover estrela",
+    "hide": "Ocultar",
+    "unhide": "Mostrar novamente",
+    "starName": "Adicionar estrela a {{name}}",
+    "unstarName": "Remover estrela de {{name}}",
+    "hideName": "Ocultar {{name}}",
+    "unhideName": "Mostrar {{name}} novamente",
+    "showHidden": "Mostrar itens ocultos",
+    "concealHidden": "Parar de mostrar itens ocultos",
+    "allHidden": "Tudo aqui está oculto"
+  },
+  "groupAdd": {
+    "title": "Novo workspace em {{name}}",
+    "pickProject": "Escolha um projeto para o workspace",
+    "newProject": "Usar outra pasta como novo projeto…",
+    "folderHint": "Abra a pasta de trabalho. O projeto dela entrará em {{name}}.",
+    "path": "Caminho da pasta",
+    "open": "Abrir",
+    "parent": "Pasta acima",
+    "noFolders": "Nenhuma pasta aqui",
+    "createIn": "Criar workspace em {{name}}",
+    "moveFailed": "O workspace foi criado, mas o projeto não pôde entrar no grupo."
   }
 }

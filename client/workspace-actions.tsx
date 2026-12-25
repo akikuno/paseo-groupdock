@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Button } from "./group-editor";
 import { useT } from "./i18n";
+import { MarkMenuItems } from "./mark-buttons";
 
 type Page = "menu" | "rename" | "labels" | "archive";
 
@@ -299,6 +300,7 @@ export function WorkspaceActionsModal({
               onPress={() => void run(() => handle().setPinned(!target.pinned), true)}
               theme={theme}
             />
+            <MarkMenuItems kind="workspaces" id={reference!.key} disabled={busy} onDone={onClose} theme={theme} />
             <MenuItem
               label={t("workspaceMenu.labels")}
               icon="Tag"

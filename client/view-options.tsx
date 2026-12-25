@@ -775,6 +775,8 @@ export function ViewOptionsHeader({
   onCollapseByDefaultChange,
   allCollapsed,
   onSetAllCollapsed,
+  showHidden,
+  onShowHiddenChange,
 }: {
   theme: PluginTheme;
   settings: DisplaySettings;
@@ -793,6 +795,9 @@ export function ViewOptionsHeader({
   allCollapsed: boolean;
   /** Folds or unfolds every section the list shows now, after `allCollapsed`. */
   onSetAllCollapsed(value: boolean): void;
+  /** Hidden items show, dimmed, so they can be brought back. */
+  showHidden: boolean;
+  onShowHiddenChange(value: boolean): void;
 }) {
   const t = useT();
   const [expandedFilter, setExpandedFilter] = useState<FilterKind | null>(null);
@@ -861,6 +866,14 @@ export function ViewOptionsHeader({
             theme={theme}
           >
             {(color) => <Icon name={allCollapsed ? "UnfoldVertical" : "FoldVertical"} size={16} color={color} />}
+          </HeaderButton>
+          <HeaderButton
+            label={t(showHidden ? "marks.concealHidden" : "marks.showHidden")}
+            active={showHidden}
+            onPress={() => onShowHiddenChange(!showHidden)}
+            theme={theme}
+          >
+            {(color) => <Icon name={showHidden ? "Eye" : "EyeOff"} size={16} color={color} />}
           </HeaderButton>
           <HeaderButton label={t("options.preferences")} onPress={() => setOpen(true)} theme={theme}>
             {(color) => <SlidersIcon color={color} />}

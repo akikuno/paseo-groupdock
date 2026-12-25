@@ -1,19 +1,23 @@
-Sidebar+ est une vue de barre latérale où vous créez des groupes pour vos projets, ou regroupez les espaces de travail par statut ou par libellé. Les lignes des espaces de travail affichent le statut de l’agent et peuvent inclure la branche, la pull request, les vérifications et les services.
+GroupDock est une vue de barre latérale où vous créez des groupes pour vos projets, ou regroupez les espaces de travail par statut ou par libellé. Les lignes des espaces de travail affichent le statut de l’agent et peuvent inclure la branche, la pull request, les vérifications et les services.
 
 ## Configuration
 
 - Nécessite Paseo 0.16.0 ou une version ultérieure sur le daemon et l’application.
-- Après l’installation, choisissez **Sidebar+** dans **Paramètres > Barre latérale**. Choisissez-y la barre latérale par défaut pour revenir en arrière.
+- Après l’installation, choisissez **GroupDock** dans **Paramètres > Barre latérale**. Choisissez-y la barre latérale par défaut pour revenir en arrière.
 - Sélectionnez le bouton à curseurs en haut de la vue pour ouvrir les **Préférences d’affichage**. Vous pouvez y modifier les champs des lignes, la taille du texte, la hauteur de ligne ou le retrait.
 - Disponible en anglais, chinois (simplifié), japonais, coréen, espagnol, français, portugais (Brésil), russe et arabe.
 
 ## Organiser
 
+- **Étoiles :** placent un groupe, un projet ou un espace de travail en tête de son niveau.
+- **Masquer :** retire un élément de la liste en un clic. Le bouton en forme d’œil affiche les éléments masqués pour les rétablir ; la recherche les trouve aussi.
+- **Cadres :** une ligne et une teinte de la couleur du groupe montrent son étendue.
+- **Créer dans un groupe :** le + du groupe crée un espace de travail dans un de ses projets ou dans un dossier ; un projet sans groupe le rejoint.
 - **Groupes et sous-groupes :** placez les projets dans des groupes, avec un niveau de sous-groupes, chacun avec une couleur et une icône ou un emoji.
 - **Glisser pour organiser :** réorganisez les groupes, les sous-groupes, les projets et les espaces de travail épinglés, ou faites glisser un projet vers un autre groupe. Sur écran tactile, appuyez longuement d’abord.
 - **Replier :** les groupes et projets repliés affichent un nombre, et un point de statut quand un travail demande votre attention ou est en cours. Le bouton Tout replier de l’en-tête replie ou déplie toutes les sections d’un coup. Les sections peuvent aussi être repliées par défaut.
 - **Ouvrir le premier espace :** facultatif. Un clic sur le nom d’un projet ouvre son premier espace de travail, et le chevron replie le projet.
-- **Icônes de projet :** facultatif. Les noms des projets affichent l’icône de projet de Paseo, importée dans les paramètres du projet de Paseo ou trouvée dans le dépôt, à la place de l’icône Sidebar+. Les projets sans icône gardent leur icône Sidebar+.
+- **Icônes de projet :** facultatif. Les noms des projets affichent l’icône de projet de Paseo, importée dans les paramètres du projet de Paseo ou trouvée dans le dépôt, à la place de l’icône GroupDock. Les projets sans icône gardent leur icône GroupDock.
 - **Grouper par :** projet, statut ou libellé.
 - **Ordre :** par nom, dernière activité ou date de création, ou Manuel pour faire glisser les espaces de travail dans un ordre enregistré. En Manuel, Nouveaux espaces choisit où se placent ceux qui n’ont pas été déplacés.
 - **Limites :** affichez les quelques espaces de travail les plus récents par section de projet ou de libellé, et masquez ceux inactifs depuis un nombre de jours défini. Les autres restent derrière une ligne Afficher plus, le nombre dans l’en-tête reste le total, l’espace de travail ouvert s’affiche toujours, et la recherche ou les filtres ignorent les limites.
@@ -54,3 +58,4 @@ Sidebar+ est une vue de barre latérale où vous créez des groupes pour vos pro
 - Les groupes, l’ordre des projets, les couleurs et icônes des en-têtes, les préférences d’affichage et l’ordre manuel des espaces de travail et des épinglés sont enregistrés dans les paramètres du plugin sur l’hôte Paseo et partagés par ses appareils.
 - Les filtres et l’état replié sont enregistrés sur chaque appareil.
 - Ne contacte aucun service en dehors de Paseo. Les liens des pull requests s’ouvrent dans votre navigateur.
+- Lors du choix d’un dossier, affiche les noms des dossiers de l’hôte. L’espace de travail n’est créé qu’après confirmation.
