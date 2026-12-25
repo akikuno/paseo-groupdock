@@ -333,6 +333,8 @@
     "unstar": "Убрать звезду",
     "hide": "Скрыть",
     "unhide": "Показать снова",
+    "pinName": "Закрепить {{name}}",
+    "unpinName": "Открепить {{name}}",
     "starName": "Добавить звезду: {{name}}",
     "unstarName": "Убрать звезду: {{name}}",
     "hideName": "Скрыть {{name}}",

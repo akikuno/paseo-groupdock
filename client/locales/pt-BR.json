@@ -313,6 +313,8 @@
     "unstar": "Remover estrela",
     "hide": "Ocultar",
     "unhide": "Mostrar novamente",
+    "pinName": "Fixar {{name}}",
+    "unpinName": "Desafixar {{name}}",
     "starName": "Adicionar estrela a {{name}}",
     "unstarName": "Remover estrela de {{name}}",
     "hideName": "Ocultar {{name}}",

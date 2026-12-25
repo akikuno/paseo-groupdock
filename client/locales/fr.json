@@ -313,6 +313,8 @@
     "unstar": "Retirer l’étoile",
     "hide": "Masquer",
     "unhide": "Réafficher",
+    "pinName": "Épingler {{name}}",
+    "unpinName": "Désépingler {{name}}",
     "starName": "Ajouter une étoile à {{name}}",
     "unstarName": "Retirer l’étoile de {{name}}",
     "hideName": "Masquer {{name}}",

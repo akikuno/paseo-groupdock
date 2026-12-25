@@ -567,7 +567,7 @@ export function DragHandle({
 
 /** Long-press props for a heading: on touch, long-press arms a drag; on web, drag starts on move. */
 export function dragPressProps(drag: DragController) {
-  if (IS_WEB) return {};
+  if (IS_WEB) return undefined;
   return { onLongPress: () => drag.arm(), onPressOut: () => drag.disarm(), delayLongPress: DRAG_LONG_PRESS_MS };
 }
 

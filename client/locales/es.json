@@ -313,6 +313,8 @@
     "unstar": "Quitar destacado",
     "hide": "Ocultar",
     "unhide": "Volver a mostrar",
+    "pinName": "Fijar {{name}}",
+    "unpinName": "Desfijar {{name}}",
     "starName": "Destacar {{name}}",
     "unstarName": "Quitar destacado de {{name}}",
     "hideName": "Ocultar {{name}}",

@@ -313,6 +313,8 @@
     "unstar": "Remove star",
     "hide": "Hide",
     "unhide": "Show again",
+    "pinName": "Pin {{name}}",
+    "unpinName": "Unpin {{name}}",
     "starName": "Star {{name}}",
     "unstarName": "Remove star from {{name}}",
     "hideName": "Hide {{name}}",

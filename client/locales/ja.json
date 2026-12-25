@@ -313,6 +313,8 @@
     "unstar": "スターを外す",
     "hide": "非表示にする",
     "unhide": "再表示する",
+    "pinName": "{{name}}をピン留め",
+    "unpinName": "{{name}}のピン留めを解除",
     "starName": "{{name}}にスターを付ける",
     "unstarName": "{{name}}のスターを外す",
     "hideName": "{{name}}を非表示にする",

@@ -313,6 +313,8 @@
     "unstar": "取消星标",
     "hide": "隐藏",
     "unhide": "重新显示",
+    "pinName": "置顶 {{name}}",
+    "unpinName": "取消置顶 {{name}}",
     "starName": "为 {{name}} 加星标",
     "unstarName": "取消 {{name}} 的星标",
     "hideName": "隐藏 {{name}}",

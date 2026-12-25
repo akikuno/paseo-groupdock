@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useContext, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { MarkKind } from "../shared/marks";
 import { useT } from "./i18n";
 import { MarksContext, useMarks } from "./marks";
@@ -10,6 +10,13 @@ import { MenuItem } from "./workspace-actions";
 /** Star color, on every theme. */
 const STAR_COLOR = "#eab308";
 const BUTTON = 24;
+
+export function MarkIcon({ icon, color }: { icon: string; color: string }) {
+  if (icon === "★" || icon === "📌") {
+    return <Text accessible={false} style={{ fontSize: 16, lineHeight: 20, color }}>{icon}</Text>;
+  }
+  return <Icon name={icon} color={color} size={14} />;
+}
 
 function MarkButton({
   icon,
@@ -49,13 +56,13 @@ function MarkButton({
         backgroundColor: pressed || hovered ? theme.colors.border : "transparent",
       })}
     >
-      <Icon name={icon} color={color ?? (hovered ? theme.colors.foreground : theme.colors.foregroundMuted)} size={14} />
+      <MarkIcon icon={icon} color={color ?? (hovered ? theme.colors.foreground : theme.colors.foregroundMuted)} />
     </Pressable>
   );
 }
 
 /**
- * One-click star and hide buttons of a heading or workspace row. They show while the row is hovered;
+ * One-click pin, star and hide buttons of a heading or workspace row. They show while the row is hovered;
  * a star that is set, and the button that shows a hidden item again, always show. Touch has no hover,
  * so there the same actions are in the ⋯ menu (`MarkMenuItems`).
  */
@@ -64,6 +71,7 @@ export function MarkButtons({
   id,
   name,
   visible,
+  pin,
   onHoverChange,
   theme,
 }: {
@@ -72,6 +80,7 @@ export function MarkButtons({
   name: string;
   /** The row is hovered. */
   visible: boolean;
+  pin?: { pinned: boolean; toggle(): void };
   /** The buttons report their own hover, since hovering them fires the row's hover-out on web. */
   onHoverChange(hovered: boolean): void;
   theme: PluginTheme;
@@ -80,12 +89,21 @@ export function MarkButtons({
   const { has, toggle } = useContext(MarksContext);
   const starred = has("starred", kind, id);
   const hidden = has("hidden", kind, id);
-  if (!visible && !starred && !hidden) return null;
+  if (!visible && !pin?.pinned && !starred && !hidden) return null;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", marginVertical: -3 }}>
+      {pin && (visible || pin.pinned) ? (
+        <MarkButton
+          icon={pin.pinned ? "📌" : "Pin"}
+          label={t(pin.pinned ? "marks.unpinName" : "marks.pinName", { name })}
+          onPress={pin.toggle}
+          onHoverChange={onHoverChange}
+          theme={theme}
+        />
+      ) : null}
       {visible || starred ? (
         <MarkButton
-          icon="Star"
+          icon={starred ? "★" : "Star"}
           label={t(starred ? "marks.unstarName" : "marks.starName", { name })}
           color={starred ? STAR_COLOR : undefined}
           onPress={() => void toggle("starred", kind, id)}
@@ -132,7 +150,7 @@ export function MarkMenuItems({
     <>
       <MenuItem
         label={t(starred ? "marks.unstar" : "marks.star")}
-        icon="Star"
+        icon={starred ? "★" : "Star"}
         iconColor={starred ? STAR_COLOR : undefined}
         disabled={disabled}
         onPress={() => void run("starred")}

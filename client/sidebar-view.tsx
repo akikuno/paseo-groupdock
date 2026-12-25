@@ -1,7 +1,7 @@
 import type { PluginWorkspaceSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { type ProjectRef, type WorkspaceRef, useHosts, useProjects, useWorkspaces } from "@getpaseo/plugin/client";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { type DisplaySettings, LIST_INSET, type ProjectClickAction, type SortOrder, densityMetrics, displaySettings } from "../shared/display-settings";
@@ -753,7 +753,11 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
   /** A workspace created from a group's + button, until the list has it. */
   const [created, setCreated] = useState<CreatedInGroup | null>(null);
   const [groupMenuId, setGroupMenuId] = useState<string | null>(null);
-  const [menuFor, setMenuFor] = useState<WorkspaceRef | null>(null);
+  const [menuFor, setMenuFor] = useState<{ reference: WorkspaceRef; rename: boolean } | null>(null);
+  const firstWorkspaceClick = useRef<string | null>(null);
+  const openWorkspaceMenu = useCallback((reference: WorkspaceRef, rename = false) => {
+    setMenuFor({ reference, rename });
+  }, []);
   /** The heading whose GroupDock icon and color are being edited, or null when the editor is closed. */
   const [editingAppearance, setEditingAppearance] = useState<{ kind: "project"; project: ProjectTarget } | { kind: "pinned" } | null>(null);
   const {
@@ -1355,7 +1359,8 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
               settings={settings}
               indent={rowMetrics.rowIndent}
               pressProps={rowDrag ? pressProps : undefined}
-              onMenu={setMenuFor}
+              firstClick={firstWorkspaceClick}
+              onMenu={openWorkspaceMenu}
             />
           );
           const tracked = {
@@ -1715,7 +1720,8 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
                                   // Lines up with the chevrons of projects nested under a group.
                                   indent={HEADING_INSET + nestIndent}
                                   pressProps={pressProps}
-                                  onMenu={setMenuFor}
+                                  firstClick={firstWorkspaceClick}
+                                  onMenu={openWorkspaceMenu}
                                 />,
                                 reference.key,
                                 {
@@ -1762,7 +1768,8 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
                             navigation={navigation}
                             theme={theme}
                             settings={settings}
-                            onMenu={setMenuFor}
+                            firstClick={firstWorkspaceClick}
+                            onMenu={openWorkspaceMenu}
                           />,
                           reference.key,
                           {
@@ -1960,7 +1967,15 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
           onClose={() => setEditingAppearance(null)}
           theme={theme}
         />
-        <WorkspaceActionsModal reference={menuFor} onClose={() => setMenuFor(null)} theme={theme} />
+        {menuFor ? (
+          <WorkspaceActionsModal
+            key={menuFor.reference.key}
+            reference={menuFor.reference}
+            initialPage={menuFor.rename ? "rename" : "menu"}
+            onClose={() => setMenuFor(null)}
+            theme={theme}
+          />
+        ) : null}
       </View>
     </WorkspaceDescriptorFeed>
     </MarksContext.Provider>

@@ -313,6 +313,8 @@
     "unstar": "별표 제거",
     "hide": "숨기기",
     "unhide": "다시 표시",
+    "pinName": "{{name}} 고정",
+    "unpinName": "{{name}} 고정 해제",
     "starName": "{{name}}에 별표 추가",
     "unstarName": "{{name}}에서 별표 제거",
     "hideName": "{{name}} 숨기기",

@@ -1,8 +1,8 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginSidebarViewProps, WorkspaceRef } from "@getpaseo/plugin/client";
-import { useWorkspace } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
-import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { usePaseo, useWorkspace } from "@getpaseo/plugin/client";
+import { Icon, useToast } from "@getpaseo/plugin/client/ui";
+import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { type DensityMetrics, type DisplaySettings, LIST_INSET, ROW_FIELDS, type RowField, densityMetrics, fieldsOnLine } from "../shared/display-settings";
 import { CountChip } from "./count-chip";
@@ -126,6 +126,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   pinned = false,
   indent,
   pressProps,
+  firstClick,
   onMenu,
 }: {
   reference: WorkspaceRef;
@@ -143,8 +144,10 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   indent?: number;
   /** Long-press handling for the row (drag arming on touch). */
   pressProps?: { onLongPress?(): void; onPressOut?(): void; delayLongPress?: number };
+  /** Shared by rows so a reorder between clicks cannot rename a different workspace. */
+  firstClick: { current: string | null };
   /** Opens the workspace ⋯ actions menu. */
-  onMenu(reference: WorkspaceRef): void;
+  onMenu(reference: WorkspaceRef, rename?: boolean): void;
 }) {
   const t = useT();
   const [hovered, setHovered] = useState(false);
@@ -163,13 +166,15 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         : titleSource === "branch"
           ? (item.branch ?? item.title ?? item.name)
           : (item.title ?? item.name),
+    ...selectSnapshotFields(item),
+    pinned: item.pinnedAt != null,
     indicator: item.indicator,
     kind: item.kind,
     additions: item.diffStat?.additions ?? 0,
     deletions: item.diffStat?.deletions ?? 0,
     archiving: item.archivingAt !== null,
   }));
-  const snapshot = useWorkspace(reference, selectSnapshotFields);
+  const snapshot = workspace;
   const metrics = useMemo(() => densityMetrics(settings), [settings]);
   const fieldFont = useMemo(
     () => ({ fontSize: metrics.secondaryFontSize, lineHeight: metrics.secondaryLineHeight }),
@@ -197,7 +202,21 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   useEffect(() => {
     if (listOpen && !listAllowed) setAgentListOpen(reference.key, false);
   }, [listOpen, listAllowed, reference.key]);
+  const paseo = usePaseo();
+  const toast = useToast();
+  const pinBusy = useRef(false);
   if (!workspace) return null;
+  const togglePin = async () => {
+    if (pinBusy.current) return;
+    pinBusy.current = true;
+    try {
+      await paseo.workspaces.ref(reference).setPinned(!workspace.pinned);
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : String(error), { variant: "error" });
+    } finally {
+      pinBusy.current = false;
+    }
+  };
   // While the host archives the workspace: spinner for the dot, "Archiving…" for the last activity (no running agents chip), dimmed and inert.
   const archiving = workspace.archiving;
   const paddingLeft = indent ?? (pinned ? LIST_INSET + 4 : metrics.rowIndent);
@@ -207,7 +226,14 @@ export const WorkspaceRow = memo(function WorkspaceRow({
       accessibilityLabel={t(archiving ? "a11y.archivingWorkspace" : "a11y.openWorkspace", { name: workspace.label })}
       accessibilityState={{ disabled: archiving, busy: archiving }}
       disabled={archiving}
-      onPress={() => navigation.openWorkspace(reference)}
+      onPress={(event) => {
+        // Browser click count follows the system double-click interval.
+        const click = event.nativeEvent as { detail?: number };
+        const rename = Platform.OS === "web" && click.detail === 2 && firstClick.current === reference.key;
+        firstClick.current = click.detail === 1 ? reference.key : null;
+        if (rename) onMenu(reference, true);
+        else navigation.openWorkspace(reference);
+      }}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       {...pressProps}
@@ -260,6 +286,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             kind="workspaces"
             id={reference.key}
             name={workspace.label}
+            pin={{ pinned: workspace.pinned, toggle: togglePin }}
             visible={rowHovered}
             onHoverChange={setMarksHovered}
             theme={theme}

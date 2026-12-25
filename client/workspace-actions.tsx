@@ -2,11 +2,11 @@ import type { PluginTheme, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import type { WorkspaceRef } from "@getpaseo/plugin/client";
 import { usePaseo, useWorkspace, useWorkspaces } from "@getpaseo/plugin/client";
 import { Icon, Modal, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Button } from "./group-editor";
 import { useT } from "./i18n";
-import { MarkMenuItems } from "./mark-buttons";
+import { MarkIcon, MarkMenuItems } from "./mark-buttons";
 
 type Page = "menu" | "rename" | "labels" | "archive";
 
@@ -27,7 +27,7 @@ function selectTarget(workspace: PluginWorkspaceSnapshot): MenuTarget {
     directory: workspace.directory,
     branch: workspace.branch,
     hostId: workspace.hostId,
-    pinned: workspace.pinnedAt !== null,
+    pinned: workspace.pinnedAt != null,
     labels: workspace.labels,
   };
 }
@@ -98,7 +98,7 @@ export function MenuItem({
     >
       {icon ? (
         <View style={{ width: 18, alignItems: "center" }}>
-          <Icon name={icon} color={iconColor ?? (danger ? color : theme.colors.foregroundMuted)} size={14} />
+          <MarkIcon icon={icon} color={iconColor ?? (danger ? color : theme.colors.foregroundMuted)} />
         </View>
       ) : null}
       <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color, fontSize: 13, lineHeight: 18 }}>
@@ -150,44 +150,26 @@ const inputStyle = (theme: PluginTheme) => ({
  */
 export function WorkspaceActionsModal({
   reference,
+  initialPage,
   onClose,
   theme,
 }: {
-  reference: WorkspaceRef | null;
+  reference: WorkspaceRef;
+  initialPage: "menu" | "rename";
   onClose(): void;
   theme: PluginTheme;
 }) {
   const t = useT();
   const paseo = usePaseo();
   const toast = useToast();
-  // A hook needs a ref every render; the snapshot of an unknown ref is null.
-  const target = useWorkspace(reference ?? "", selectTarget, sameTarget);
-  const [page, setPage] = useState<Page>("menu");
+  const target = useWorkspace(reference, selectTarget, sameTarget);
+  const [page, setPage] = useState<Page>(initialPage);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    setPage("menu");
-    setBusy(false);
-    setError(null);
-    setQuery("");
-  }, [reference]);
-
-  // Labels already in use on this workspace's host; the SDK has no label catalog.
-  const labelGroups = useWorkspaces({
-    where: (workspace) => workspace.hostId === target?.hostId,
-    groupBy: byLabel,
-  });
-  const knownLabels = useMemo(() => {
-    const names = new Set(labelGroups.map((group) => group.key));
-    for (const label of target?.labels ?? []) names.add(label);
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }, [labelGroups, target?.labels]);
-
-  const open = reference !== null && target !== null;
-  const handle = () => paseo.workspaces.ref(reference!);
+  const [editedTitle, setDraft] = useState<string | null>(null);
+  const draft = editedTitle ?? target?.title ?? "";
+  const open = target !== null;
+  const handle = () => paseo.workspaces.ref(reference);
   const goTo = (next: Page) => {
     setError(null);
     setPage(next);
@@ -216,30 +198,6 @@ export function WorkspaceActionsModal({
     if (busy) return;
     const title = draft.trim();
     void run(() => handle().setTitle(title.length > 0 ? title : null), true);
-  };
-
-  const toggleLabel = (label: string) => {
-    if (busy || !target) return;
-    void run(() => handle().setLabel(label, { assigned: !target.labels.includes(label) }), false);
-  };
-
-  const createLabel = (name: string) => {
-    if (busy) return;
-    void run(async () => {
-      await handle().setLabel(name, { assigned: true });
-      setQuery("");
-    }, false);
-  };
-
-  // Search filters the labels; a name with no exact (case-insensitive) match can be created.
-  const search = query.trim();
-  const needle = search.toLowerCase();
-  const matches = needle ? knownLabels.filter((label) => label.toLowerCase().includes(needle)) : knownLabels;
-  const exact = knownLabels.find((label) => label.toLowerCase() === needle) ?? null;
-  const canCreate = search.length > 0 && exact === null;
-  const submitQuery = () => {
-    if (exact) toggleLabel(exact);
-    else if (canCreate) createLabel(search);
   };
 
   const title =
@@ -295,12 +253,12 @@ export function WorkspaceActionsModal({
             />
             <MenuItem
               label={target.pinned ? t("workspaceMenu.unpin") : t("workspaceMenu.pin")}
-              icon={target.pinned ? "PinOff" : "Pin"}
+              icon={target.pinned ? "📌" : "Pin"}
               disabled={busy}
               onPress={() => void run(() => handle().setPinned(!target.pinned), true)}
               theme={theme}
             />
-            <MarkMenuItems kind="workspaces" id={reference!.key} disabled={busy} onDone={onClose} theme={theme} />
+            <MarkMenuItems kind="workspaces" id={reference.key} disabled={busy} onDone={onClose} theme={theme} />
             <MenuItem
               label={t("workspaceMenu.labels")}
               icon="Tag"
@@ -331,61 +289,18 @@ export function WorkspaceActionsModal({
               {t("workspaceMenu.renameHint")}
             </Text>
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-              <Button label={t("common.back")} onPress={() => goTo("menu")} theme={theme} />
+              <Button
+                label={t(initialPage === "rename" ? "common.cancel" : "common.back")}
+                onPress={initialPage === "rename" ? onClose : () => goTo("menu")}
+                theme={theme}
+              />
               <Button label={t("common.save")} tone="primary" disabled={busy} onPress={saveTitle} theme={theme} />
             </View>
           </View>
         ) : null}
 
         {target && page === "labels" ? (
-          <>
-            <View style={{ paddingBottom: 6 }}>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                onSubmitEditing={submitQuery}
-                placeholder={t("workspaceMenu.labelSearch")}
-                placeholderTextColor={theme.colors.foregroundMuted}
-                maxLength={64}
-                autoFocus
-                accessibilityLabel={t("workspaceMenu.labelSearch")}
-                // 1px border + 9px padding puts the text where row content starts (10px).
-                style={{ ...inputStyle(theme), paddingHorizontal: 9 }}
-              />
-            </View>
-            {knownLabels.length === 0 && !canCreate ? (
-              <Text
-                style={{ color: theme.colors.foregroundMuted, fontSize: 13, lineHeight: 18, paddingHorizontal: 10, paddingVertical: 8 }}
-              >
-                {t("workspaceMenu.noLabels")}
-              </Text>
-            ) : null}
-            {matches.map((label) => {
-              const assigned = target.labels.includes(label);
-              return (
-                <MenuItem
-                  key={label}
-                  label={label}
-                  icon={assigned ? "SquareCheck" : "Square"}
-                  iconColor={assigned ? theme.colors.foreground : theme.colors.foregroundMuted}
-                  role="checkbox"
-                  checked={assigned}
-                  disabled={busy}
-                  onPress={() => toggleLabel(label)}
-                  theme={theme}
-                />
-              );
-            })}
-            {canCreate ? (
-              <MenuItem
-                label={t("workspaceMenu.createLabel", { name: search })}
-                icon="Plus"
-                disabled={busy}
-                onPress={() => createLabel(search)}
-                theme={theme}
-              />
-            ) : null}
-          </>
+          <LabelPage target={target} busy={busy} theme={theme} handle={handle} run={run} />
         ) : null}
 
         {target && page === "archive" ? (
@@ -411,5 +326,104 @@ export function WorkspaceActionsModal({
         ) : null}
       </Modal.Content>
     </Modal>
+  );
+}
+
+/** Subscribe to the host label catalog only while the label editor is open. */
+function LabelPage({ target, busy, theme, handle, run }: {
+  target: MenuTarget;
+  busy: boolean;
+  theme: PluginTheme;
+  handle: () => ReturnType<ReturnType<typeof usePaseo>["workspaces"]["ref"]>;
+  run: (action: () => Promise<unknown>, closeAfter: boolean) => Promise<void>;
+}) {
+  const t = useT();
+  const where = useCallback((workspace: PluginWorkspaceSnapshot) => workspace.hostId === target.hostId, [target.hostId]);
+  const [query, setQuery] = useState("");
+
+  // Labels already in use on this workspace's host; the SDK has no label catalog.
+  const labelGroups = useWorkspaces({
+    where,
+    groupBy: byLabel,
+  });
+  const knownLabels = useMemo(() => {
+    const names = new Set(labelGroups.map((group) => group.key));
+    for (const label of target.labels) names.add(label);
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [labelGroups, target.labels]);
+
+  const toggleLabel = (label: string) => {
+    if (busy || !target) return;
+    void run(() => handle().setLabel(label, { assigned: !target.labels.includes(label) }), false);
+  };
+
+  const createLabel = (name: string) => {
+    if (busy) return;
+    void run(async () => {
+      await handle().setLabel(name, { assigned: true });
+      setQuery("");
+    }, false);
+  };
+
+  // Search filters the labels; a name with no exact (case-insensitive) match can be created.
+  const search = query.trim();
+  const needle = search.toLowerCase();
+  const matches = needle ? knownLabels.filter((label) => label.toLowerCase().includes(needle)) : knownLabels;
+  const exact = knownLabels.find((label) => label.toLowerCase() === needle) ?? null;
+  const canCreate = search.length > 0 && exact === null;
+  const submitQuery = () => {
+    if (exact) toggleLabel(exact);
+    else if (canCreate) createLabel(search);
+  };
+
+  return (
+    <>
+      <View style={{ paddingBottom: 6 }}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={submitQuery}
+          placeholder={t("workspaceMenu.labelSearch")}
+          placeholderTextColor={theme.colors.foregroundMuted}
+          maxLength={64}
+          autoFocus
+          accessibilityLabel={t("workspaceMenu.labelSearch")}
+          // 1px border + 9px padding puts the text where row content starts (10px).
+          style={{ ...inputStyle(theme), paddingHorizontal: 9 }}
+        />
+      </View>
+      {knownLabels.length === 0 && !canCreate ? (
+        <Text
+          style={{ color: theme.colors.foregroundMuted, fontSize: 13, lineHeight: 18, paddingHorizontal: 10, paddingVertical: 8 }}
+        >
+          {t("workspaceMenu.noLabels")}
+        </Text>
+      ) : null}
+      {matches.map((label) => {
+        const assigned = target.labels.includes(label);
+        return (
+          <MenuItem
+            key={label}
+            label={label}
+            icon={assigned ? "SquareCheck" : "Square"}
+            iconColor={assigned ? theme.colors.foreground : theme.colors.foregroundMuted}
+            role="checkbox"
+            checked={assigned}
+            disabled={busy}
+            onPress={() => toggleLabel(label)}
+            theme={theme}
+          />
+        );
+      })}
+      {canCreate ? (
+        <MenuItem
+          label={t("workspaceMenu.createLabel", { name: search })}
+          icon="Plus"
+          disabled={busy}
+          onPress={() => createLabel(search)}
+          theme={theme}
+        />
+      ) : null}
+    </>
   );
 }

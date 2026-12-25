@@ -353,6 +353,8 @@
     "unstar": "إزالة النجمة",
     "hide": "إخفاء",
     "unhide": "إظهار مجددًا",
+    "pinName": "تثبيت {{name}}",
+    "unpinName": "إلغاء تثبيت {{name}}",
     "starName": "إضافة نجمة إلى {{name}}",
     "unstarName": "إزالة النجمة من {{name}}",
     "hideName": "إخفاء {{name}}",
