@@ -2,6 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, type ScrollView, Text, View } from "react-native";
+import { useSizes } from "./touch";
 
 /** Where a tracked row is relative to the viewport; null while it is in view or not measured. */
 export type Offscreen = "above" | "below" | null;
@@ -26,6 +27,8 @@ export function useJumpToRow(
   scrollRef: RefObject<ScrollView | null>,
   viewportRef: RefObject<View | null>,
   rowKey: string | null,
+  /** Height the stuck headings cover at the top of the viewport: a row under them is not in view. */
+  topInset: number,
 ) {
   const rowRef = useRef<View>(null);
   const scrollY = useRef(0);
@@ -35,6 +38,9 @@ export function useJumpToRow(
   const pending = useRef(false);
   const [offscreen, setOffscreen] = useState<Offscreen>(null);
 
+  const inset = useRef(topInset);
+  inset.current = topInset;
+
   const evaluate = useCallback(() => {
     const spot = cache.current;
     if (!spot) {
@@ -42,13 +48,15 @@ export function useJumpToRow(
       return;
     }
     const center = spot.top + spot.height / 2;
-    setOffscreen(center < scrollY.current ? "above" : center > scrollY.current + spot.viewport ? "below" : null);
+    setOffscreen(center < scrollY.current + inset.current ? "above" : center > scrollY.current + spot.viewport ? "below" : null);
   }, []);
 
   const scrollToRow = useCallback(() => {
     const spot = cache.current;
     if (!spot) return;
-    const y = Math.max(0, spot.top - (spot.viewport - spot.height) / 2);
+    // Centered in the part of the viewport the stuck headings leave free.
+    const free = spot.viewport - inset.current;
+    const y = Math.max(0, spot.top - inset.current - Math.max(0, free - spot.height) / 2);
     scrollRef.current?.scrollTo({ y, animated: true });
   }, [scrollRef]);
 
@@ -79,6 +87,8 @@ export function useJumpToRow(
     pending.current = false;
     measure();
   }, [rowKey, measure]);
+
+  useEffect(evaluate, [evaluate, topInset]);
 
   return useMemo((): JumpTracker => ({
     rowRef,
@@ -116,6 +126,7 @@ function JumpPill({
   fontSize: number;
   lineHeight: number;
 }) {
+  const { touch } = useSizes();
   const [hovered, setHovered] = useState(false);
   const color = hovered ? theme.colors.foreground : theme.colors.foregroundMuted;
   return (
@@ -129,7 +140,8 @@ function JumpPill({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        paddingHorizontal: 10,
+        minHeight: touch ? 40 : undefined,
+        paddingHorizontal: touch ? 16 : 10,
         paddingVertical: 4,
         borderRadius: 999,
         borderWidth: 1,
@@ -159,11 +171,16 @@ export function JumpPills({
   fontSize: number;
   lineHeight: number;
 }) {
+  const { touch } = useSizes();
   if (actions.length === 0) return null;
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", left: 0, right: 0, bottom: 8, alignItems: "center", zIndex: 2 }}
+      style={
+        touch
+          ? { alignItems: "center", paddingVertical: 4, borderTopWidth: 1, borderTopColor: theme.colors.border }
+          : { position: "absolute", left: 0, right: 0, bottom: 8, alignItems: "center", zIndex: 2 }
+      }
     >
       <View style={{ flexDirection: "row", gap: 8 }}>
         {actions.map((action) => (

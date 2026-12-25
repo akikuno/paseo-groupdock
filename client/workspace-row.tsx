@@ -7,6 +7,7 @@ import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native
 import { type DensityMetrics, type DisplaySettings, LIST_INSET, ROW_FIELDS, type RowField, densityMetrics, fieldsOnLine } from "../shared/display-settings";
 import { CountChip } from "./count-chip";
 import { useT } from "./i18n";
+import { useSizes } from "./touch";
 import { useLabelFieldValues } from "./label-fields";
 import { MarkButtons } from "./mark-buttons";
 import { MarksContext } from "./marks";
@@ -115,6 +116,9 @@ function pinnedLine2(settings: DisplaySettings): RowField[] {
   return ROW_FIELDS.filter((field) => field === "project" || settings.fields[field] === "line2");
 }
 
+/** Touch: time a finger rests on a row before it shows as pressed. */
+const PRESS_DELAY = 80;
+
 export const WorkspaceRow = memo(function WorkspaceRow({
   reference,
   active,
@@ -175,7 +179,8 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     archiving: item.archivingAt !== null,
   }));
   const snapshot = workspace;
-  const metrics = useMemo(() => densityMetrics(settings), [settings]);
+  const sizes = useSizes();
+  const metrics = useMemo(() => densityMetrics(settings, sizes.touch), [settings, sizes.touch]);
   const fieldFont = useMemo(
     () => ({ fontSize: metrics.secondaryFontSize, lineHeight: metrics.secondaryLineHeight }),
     [metrics],
@@ -220,6 +225,33 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   // While the host archives the workspace: spinner for the dot, "Archiving…" for the last activity (no running agents chip), dimmed and inert.
   const archiving = workspace.archiving;
   const paddingLeft = indent ?? (pinned ? LIST_INSET + 4 : metrics.rowIndent);
+  const menuButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("a11y.workspaceActions", { name: workspace.label })}
+      onHoverIn={() => setButtonHovered(true)}
+      onHoverOut={() => setButtonHovered(false)}
+      onPress={() => onMenu(reference)}
+      disabled={archiving}
+      hitSlop={sizes.touch ? 0 : 6}
+      style={({ pressed }) => ({
+        // Same size and right edge as the heading and view header buttons, so every ⋯ lines up.
+        width: sizes.buttonWidth,
+        ...(sizes.touch
+          ? // Over the space line 1 keeps for it: as high as a one-line row, and never past the row's edges.
+            { position: "absolute" as const, top: 0, right: PADDING - 4, height: metrics.rowMinHeight }
+          : // Reaches over the row's padding instead of making the row taller.
+            { height: sizes.buttonHeight, marginRight: -4, marginVertical: -5 }),
+        borderRadius: 6,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: showMenu && !archiving ? 1 : 0,
+        backgroundColor: pressed || buttonHovered ? theme.colors.border : "transparent",
+      })}
+    >
+      <Icon name="Ellipsis" color={theme.colors.foregroundMuted} size={sizes.icon} />
+    </Pressable>
+  );
   const row = (
     <Pressable
       accessibilityRole="button"
@@ -236,17 +268,21 @@ export const WorkspaceRow = memo(function WorkspaceRow({
       }}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
+      // A finger that starts scrolling on a row must not flash it.
+      unstable_pressDelay={sizes.touch ? PRESS_DELAY : undefined}
       {...pressProps}
-      style={{
+      // The press delay above adds to the hold time, which stays what the drag asks for.
+      delayLongPress={pressProps?.delayLongPress && sizes.touch ? pressProps.delayLongPress - PRESS_DELAY : pressProps?.delayLongPress}
+      style={({ pressed }) => ({
         minHeight: metrics.rowMinHeight,
         paddingVertical: metrics.rowPaddingVertical,
         paddingRight: PADDING,
         paddingLeft,
         justifyContent: "center",
         gap: metrics.lineGap,
-        backgroundColor: active ? theme.colors.surface2 : "transparent",
+        backgroundColor: active || (pressed && sizes.touch) ? theme.colors.surface2 : "transparent",
         opacity: archiving ? 0.6 : markedHidden ? 0.5 : 1,
-      }}
+      })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: DOT_GAP }}>
         {archiving ? (
@@ -280,18 +316,6 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             <CountChip count={runningAgents} theme={theme} color={theme.colors.accent} />
           </Pressable>
         ) : null}
-        {archiving ? null : (
-          // Takes the last activity's place while the row is hovered, so the title keeps its width.
-          <MarkButtons
-            kind="workspaces"
-            id={reference.key}
-            name={workspace.label}
-            pin={{ pinned: workspace.pinned, toggle: togglePin }}
-            visible={rowHovered}
-            onHoverChange={setMarksHovered}
-            theme={theme}
-          />
-        )}
         {archiving ? (
           <Text
             style={{
@@ -315,32 +339,23 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             {lastActivity}
           </Text>
         ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("a11y.workspaceActions", { name: workspace.label })}
-          onHoverIn={() => setButtonHovered(true)}
-          onHoverOut={() => setButtonHovered(false)}
-          onPress={() => onMenu(reference)}
-          disabled={archiving}
-          hitSlop={6}
-          style={({ pressed }) => ({
-            // Same size and right edge as the heading and view header buttons, so every ⋯ lines up.
-            width: 28,
-            height: 28,
-            marginRight: -4,
-            marginVertical: -5,
-            borderRadius: 6,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: showMenu && !archiving ? 1 : 0,
-            backgroundColor: pressed || buttonHovered ? theme.colors.border : "transparent",
-          })}
-        >
-          <Icon name="Ellipsis" color={theme.colors.foregroundMuted} size={14} />
-        </Pressable>
+        {archiving ? null : (
+          // The last activity makes room for these while the row is hovered. It sits on their left, so a set star stays put.
+          <MarkButtons
+            kind="workspaces"
+            id={reference.key}
+            name={workspace.label}
+            pin={{ pinned: workspace.pinned, toggle: togglePin }}
+            visible={rowHovered}
+            onHoverChange={setMarksHovered}
+            theme={theme}
+          />
+        )}
+        {sizes.touch ? <View style={{ width: sizes.buttonWidth, marginRight: -4 }} /> : menuButton}
       </View>
       <FieldLine fields={pinned ? pinnedLine2(settings) : fieldsOnLine(settings, "line2")} values={values} theme={theme} metrics={metrics} />
       <FieldLine fields={fieldsOnLine(settings, "line3")} values={values} theme={theme} metrics={metrics} />
+      {sizes.touch ? menuButton : null}
     </Pressable>
   );
   // The list sits inside the row's block, so it moves with the row when dragged. The wrapper always

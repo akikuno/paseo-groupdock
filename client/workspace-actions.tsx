@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Button } from "./group-editor";
 import { useT } from "./i18n";
+import { type ControlSizes, useSizes } from "./touch";
 import { MarkIcon, MarkMenuItems } from "./mark-buttons";
 
 type Page = "menu" | "rename" | "labels" | "archive";
@@ -77,6 +78,7 @@ export function MenuItem({
   /** Overrides the leading icon color. */
   iconColor?: string;
 }) {
+  const sizes = useSizes();
   const color = danger ? theme.colors.statusDanger : theme.colors.foreground;
   return (
     <Pressable
@@ -86,7 +88,7 @@ export function MenuItem({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-        minHeight: 36,
+        minHeight: sizes.menuRow,
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
@@ -97,11 +99,11 @@ export function MenuItem({
       })}
     >
       {icon ? (
-        <View style={{ width: 18, alignItems: "center" }}>
+        <View style={{ width: sizes.icon + 4, alignItems: "center" }}>
           <MarkIcon icon={icon} color={iconColor ?? (danger ? color : theme.colors.foregroundMuted)} />
         </View>
       ) : null}
-      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color, fontSize: 13, lineHeight: 18 }}>
+      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color, fontSize: sizes.text, lineHeight: sizes.textLine }}>
         {label}
       </Text>
       {trailing}
@@ -112,6 +114,7 @@ export function MenuItem({
 /** Modal title back button (‹), as on the labels page. */
 export function BackButton({ onPress, theme }: { onPress(): void; theme: PluginTheme }) {
   const t = useT();
+  const { touch } = useSizes();
   return (
     <Pressable
       accessibilityRole="button"
@@ -119,29 +122,29 @@ export function BackButton({ onPress, theme }: { onPress(): void; theme: PluginT
       onPress={onPress}
       hitSlop={8}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-        width: 24,
-        height: 24,
+        width: touch ? 36 : 24,
+        height: touch ? 36 : 24,
         borderRadius: 6,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: pressed || hovered ? theme.colors.surface2 : "transparent",
       })}
     >
-      <Icon name="ChevronLeft" color={theme.colors.foreground} size={16} />
+      <Icon name="ChevronLeft" color={theme.colors.foreground} size={touch ? 20 : 16} />
     </Pressable>
   );
 }
 
-const inputStyle = (theme: PluginTheme) => ({
+const inputStyle = (theme: PluginTheme, sizes: ControlSizes) => ({
   flex: 1,
-  minHeight: 34,
+  minHeight: sizes.touch ? sizes.field : 34,
   paddingHorizontal: 10,
   borderRadius: 8,
   borderWidth: 1,
   borderColor: theme.colors.border,
   backgroundColor: theme.colors.surface1,
   color: theme.colors.foreground,
-  fontSize: 13,
+  fontSize: sizes.text,
 });
 
 /**
@@ -161,6 +164,7 @@ export function WorkspaceActionsModal({
 }) {
   const t = useT();
   const paseo = usePaseo();
+  const sizes = useSizes();
   const toast = useToast();
   const target = useWorkspace(reference, selectTarget, sameTarget);
   const [page, setPage] = useState<Page>(initialPage);
@@ -283,7 +287,7 @@ export function WorkspaceActionsModal({
               autoFocus
               selectTextOnFocus
               accessibilityLabel={t("workspaceMenu.titleInput")}
-              style={inputStyle(theme)}
+              style={inputStyle(theme, sizes)}
             />
             <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12, lineHeight: 16 }}>
               {t("workspaceMenu.renameHint")}
@@ -337,6 +341,7 @@ function LabelPage({ target, busy, theme, handle, run }: {
   handle: () => ReturnType<ReturnType<typeof usePaseo>["workspaces"]["ref"]>;
   run: (action: () => Promise<unknown>, closeAfter: boolean) => Promise<void>;
 }) {
+  const sizes = useSizes();
   const t = useT();
   const where = useCallback((workspace: PluginWorkspaceSnapshot) => workspace.hostId === target.hostId, [target.hostId]);
   const [query, setQuery] = useState("");
@@ -389,7 +394,7 @@ function LabelPage({ target, busy, theme, handle, run }: {
           autoFocus
           accessibilityLabel={t("workspaceMenu.labelSearch")}
           // 1px border + 9px padding puts the text where row content starts (10px).
-          style={{ ...inputStyle(theme), paddingHorizontal: 9 }}
+          style={{ ...inputStyle(theme, sizes), paddingHorizontal: 9 }}
         />
       </View>
       {knownLabels.length === 0 && !canCreate ? (

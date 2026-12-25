@@ -6,6 +6,7 @@ import { type Group, groupOfProject, parentOf, subgroupsOf, topLevelGroups } fro
 import { GroupIconView, groupColorValue } from "./group-editor";
 import { useGroups } from "./groups";
 import { useT } from "./i18n";
+import { useSizes } from "./touch";
 import { BackButton } from "./workspace-actions";
 
 export interface ProjectTarget {
@@ -34,6 +35,7 @@ function Choice({
   leading: ReactNode;
   theme: PluginTheme;
 }) {
+  const sizes = useSizes();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -42,7 +44,7 @@ function Choice({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-        minHeight: 36,
+        minHeight: sizes.menuRow,
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
@@ -54,7 +56,7 @@ function Choice({
       })}
     >
       <View style={{ width: 18, alignItems: "center" }}>{leading}</View>
-      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: labelColor ?? theme.colors.foreground, fontSize: 13, lineHeight: 18 }}>
+      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: labelColor ?? theme.colors.foreground, fontSize: sizes.text, lineHeight: sizes.textLine }}>
         {label}
       </Text>
       {selected ? <Icon name="Check" color={theme.colors.foreground} size={14} /> : null}

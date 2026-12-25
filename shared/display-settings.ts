@@ -98,6 +98,19 @@ const ROW_METRICS: Record<RowHeight, Pick<DensityMetrics, "rowMinHeight" | "rowP
   comfortable: { rowMinHeight: 36, rowPaddingVertical: 10, lineGap: 4 },
 };
 
+/** The same options on phones and narrow windows: text and rows sized for reading and tapping with a finger. */
+const TOUCH_TEXT_METRICS: typeof TEXT_METRICS = {
+  small: { primaryFontSize: 14, primaryLineHeight: 20, secondaryFontSize: 12, secondaryLineHeight: 17 },
+  default: { primaryFontSize: 16, primaryLineHeight: 22, secondaryFontSize: 13, secondaryLineHeight: 18 },
+  large: { primaryFontSize: 18, primaryLineHeight: 25, secondaryFontSize: 15, secondaryLineHeight: 21 },
+};
+
+const TOUCH_ROW_METRICS: typeof ROW_METRICS = {
+  compact: { rowMinHeight: 38, rowPaddingVertical: 5, lineGap: 2 },
+  default: { rowMinHeight: 44, rowPaddingVertical: 8, lineGap: 3 },
+  comfortable: { rowMinHeight: 52, rowPaddingVertical: 12, lineGap: 4 },
+};
+
 /**
  * Left edge of the list: heading chevrons start here, under the view header's search icon
  * (header padding 8 + search border 1 + search padding 8).
@@ -110,10 +123,10 @@ const INDENT_METRICS: Record<Indentation, number> = { small: 4, medium: 10, larg
 /** Version 1 indentation values, mapped to the renamed option with the same spacing. */
 const V1_INDENTATIONS: Record<string, Indentation> = { none: "small", small: "medium", default: "large" };
 
-export function densityMetrics(settings: DisplaySettings): DensityMetrics {
+export function densityMetrics(settings: DisplaySettings, touch: boolean): DensityMetrics {
   return {
-    ...TEXT_METRICS[settings.textSize],
-    ...ROW_METRICS[settings.rowHeight],
+    ...(touch ? TOUCH_TEXT_METRICS : TEXT_METRICS)[settings.textSize],
+    ...(touch ? TOUCH_ROW_METRICS : ROW_METRICS)[settings.rowHeight],
     rowIndent: LIST_INSET + INDENT_METRICS[settings.indentation],
     indentScale: INDENT_METRICS[settings.indentation] / INDENT_METRICS.large,
   };

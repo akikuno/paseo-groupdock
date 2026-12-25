@@ -30,7 +30,7 @@ Update with `paseo plugin update paseo-groupdock`.
 - **One-click hiding.** Point at an item and press the crossed-out eye to hide it. The eye button in the header shows hidden items, dimmed; press the eye on one to bring it back. Search finds hidden items too.
 - **New workspaces inside a group.** Press **+** on a group heading, then pick one of its projects or another folder. You can create a new folder there too. If the folder's project is not in a group yet, it joins this one.
 
-On touch screens, starring and hiding are in the **⋯** menu.
+On touch screens, starring and hiding are in the **⋯** menu. On phones and in narrow windows, text, rows, and buttons are larger; the text size and row height options apply there too.
 
 | Hidden items shown | New workspace in a group |
 | --- | --- |

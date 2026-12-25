@@ -46,7 +46,8 @@ async function listDrives(): Promise<RpcOutput<typeof listFoldersRpc>> {
 }
 
 export async function listFolders(input: RpcInput<typeof listFoldersRpc>): Promise<RpcOutput<typeof listFoldersRpc>> {
-  const typed = input.path?.trim();
+  // Taken as it is: a POSIX folder name may end in a space.
+  const typed = input.path ?? undefined;
   if (typed === "" && IS_WINDOWS) return listDrives();
   if (typed && !path.isAbsolute(typed)) throw new Error(`Not an absolute path: ${typed}`);
   const target = path.resolve(typed === undefined ? homedir() : typed || "/");

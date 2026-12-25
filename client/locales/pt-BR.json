@@ -7,6 +7,7 @@
     "workspaces": "Espaços de trabalho"
   },
   "common": {
+    "saveFailed": "Não foi possível salvar a alteração. Tente novamente.",
     "back": "Voltar",
     "cancel": "Cancelar",
     "save": "Salvar",

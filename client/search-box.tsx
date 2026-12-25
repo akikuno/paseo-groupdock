@@ -3,6 +3,7 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useT } from "./i18n";
+import { useSizes } from "./touch";
 
 /** Search field in the view header: search icon, query input, and a Clear button while a query is typed. Fills the free width. */
 export function SearchBox({
@@ -15,6 +16,7 @@ export function SearchBox({
   theme: PluginSidebarViewProps["theme"];
 }) {
   const t = useT();
+  const sizes = useSizes();
   const [clearHovered, setClearHovered] = useState(false);
   return (
     <View
@@ -24,7 +26,7 @@ export function SearchBox({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        height: 28,
+        height: sizes.tool,
         paddingLeft: 8,
         paddingRight: 2,
         borderRadius: 6,
@@ -33,7 +35,7 @@ export function SearchBox({
         backgroundColor: theme.colors.surface1,
       }}
     >
-      <Icon name="Search" color={theme.colors.foregroundMuted} size={14} />
+      <Icon name="Search" color={theme.colors.foregroundMuted} size={sizes.icon} />
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -51,8 +53,8 @@ export function SearchBox({
           minWidth: 0,
           paddingVertical: 0,
           color: theme.colors.foreground,
-          fontSize: 13,
-          lineHeight: 18,
+          fontSize: sizes.text,
+          lineHeight: sizes.textLine,
           borderWidth: 0,
           backgroundColor: "transparent",
           // Web: no focus ring on the input; the search box border already frames it.
@@ -71,15 +73,15 @@ export function SearchBox({
           onHoverIn={() => setClearHovered(true)}
           onHoverOut={() => setClearHovered(false)}
           style={({ pressed }) => ({
-            width: 24,
-            height: 24,
+            width: sizes.tool - 4,
+            height: sizes.tool - 4,
             borderRadius: 4,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: pressed || clearHovered ? theme.colors.surface2 : "transparent",
           })}
         >
-          <Icon name="X" color={clearHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={14} />
+          <Icon name="X" color={clearHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={sizes.icon} />
         </Pressable>
         ) : null}
     </View>

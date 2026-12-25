@@ -5,8 +5,13 @@ import { Linking, Platform, type View, type ViewStyle } from "react-native";
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface DomElement {
   parentElement: DomElement | null;
+  contains(other: unknown): boolean;
+  setPointerCapture(pointerId: number): void;
 }
 declare const window: {
+  matchMedia?(query: string): { matches: boolean };
+  addEventListener(type: PointerEventName, listener: (event: PointerMove) => void, capture: boolean): void;
+  removeEventListener(type: PointerEventName, listener: (event: PointerMove) => void, capture: boolean): void;
   open(url: string, target: string, features: string): unknown;
   getComputedStyle(element: DomElement): { backgroundColor: string };
   addEventListener(type: "click", listener: (event: DomEvent) => void, capture: boolean): void;
@@ -18,11 +23,22 @@ interface DomEvent {
   stopPropagation(): void;
   preventDefault(): void;
 }
+type PointerEventName = "pointermove" | "pointerup" | "pointercancel";
+interface PointerMove {
+  target: unknown;
+  pointerId: number;
+  pointerType: string;
+  pageX: number;
+  pageY: number;
+}
 interface KeyEvent {
   key: string;
 }
 
 const IS_WEB = Platform.OS === "web";
+
+/** A mouse or trackpad can hover here, whatever the window width. */
+export const CAN_HOVER = IS_WEB && window.matchMedia?.("(any-hover: hover)").matches === true;
 
 /** Web: run `onEscape` while `active`, so a popover or tooltip can be dismissed from the keyboard. */
 export function useEscapeKey(active: boolean, onEscape: () => void): void {
@@ -62,6 +78,32 @@ export function swallowNextClick(): void {
   window.addEventListener("click", swallow, true);
   // No click follows when the pointer is released outside the window.
   const timer = setTimeout(remove, 100);
+}
+
+/**
+ * Web: a mouse pressed on `ref` that moves fast can leave it before a drag starts, and the element then gets
+ * no more moves. Hand it the pointer once it is outside and more than `threshold` from the press (page
+ * coordinates). Not before that, since a captured pointer would also take the clicks of the buttons inside.
+ */
+export function keepPointer(ref: RefObject<View | null>, press: { pageX: number; pageY: number }, threshold: number): void {
+  if (!IS_WEB) return;
+  const element = ref.current as unknown as DomElement | null;
+  if (!element) return;
+  const onMove = (event: PointerMove) => {
+    if (event.pointerType === "touch") return stop();
+    if (element.contains(event.target)) return;
+    if (Math.abs(event.pageX - press.pageX) <= threshold && Math.abs(event.pageY - press.pageY) <= threshold) return;
+    stop();
+    element.setPointerCapture(event.pointerId);
+  };
+  const stop = () => {
+    window.removeEventListener("pointermove", onMove, true);
+    window.removeEventListener("pointerup", stop, true);
+    window.removeEventListener("pointercancel", stop, true);
+  };
+  window.addEventListener("pointermove", onMove, true);
+  window.addEventListener("pointerup", stop, true);
+  window.addEventListener("pointercancel", stop, true);
 }
 
 const isTransparent = (color: string) => color === "" || color === "transparent" || /^rgba\(.*,\s*0\)$/.test(color);

@@ -11,6 +11,7 @@ import { LIST_INSET } from "../shared/display-settings";
 import { MarkButtons } from "./mark-buttons";
 import { UrgentDot } from "./urgent-status";
 import { useT } from "./i18n";
+import { useSizes } from "./touch";
 
 /**
  * Display colors for named group colors, matching the Tailwind-named palette Paseo uses for labels.
@@ -109,8 +110,6 @@ export function GroupIconView({ icon, color, size }: { icon: GroupIcon | null; c
 }
 
 const EMPTY_DRAFT: GroupDraft = { name: "", color: null, icon: null };
-const SWATCH = 24;
-const ICON_CELL = 32;
 
 function FieldLabel({ title, theme }: { title: string; theme: PluginTheme }) {
   return (
@@ -143,6 +142,7 @@ export function Button({
   tone?: "default" | "primary" | "danger";
   disabled?: boolean;
 }) {
+  const sizes = useSizes();
   const background =
     tone === "primary" ? theme.colors.accent : tone === "danger" ? theme.colors.statusDanger : theme.colors.surface2;
   const foreground = tone === "default" ? theme.colors.foreground : theme.colors.accentForeground;
@@ -154,7 +154,7 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 32,
+        minHeight: sizes.field,
         paddingHorizontal: 14,
         borderRadius: 8,
         alignItems: "center",
@@ -163,7 +163,7 @@ export function Button({
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
       })}
     >
-      <Text style={{ color: foreground, fontSize: 13, lineHeight: 18, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: foreground, fontSize: sizes.touch ? 15 : 13, lineHeight: sizes.textLine, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -185,6 +185,9 @@ export function AppearanceFields({
   onEmojiChange(text: string): void;
   theme: PluginTheme;
 }) {
+  const { touch, field } = useSizes();
+  const swatch = touch ? 38 : 24;
+  const iconCell = touch ? 44 : 32;
   const t = useT();
   const accent = groupColorValue(value.color, theme);
   return (
@@ -203,9 +206,9 @@ export function AppearanceFields({
                 accessibilityState={{ selected }}
                 onPress={() => onChange({ ...value, color })}
                 style={{
-                  width: SWATCH + 6,
-                  height: SWATCH + 6,
-                  borderRadius: (SWATCH + 6) / 2,
+                  width: swatch + 6,
+                  height: swatch + 6,
+                  borderRadius: (swatch + 6) / 2,
                   borderWidth: 2,
                   borderColor: selected ? (color ? groupColorValue(color, theme) : theme.colors.foregroundMuted) : "transparent",
                   alignItems: "center",
@@ -214,9 +217,9 @@ export function AppearanceFields({
               >
                 <View
                   style={{
-                    width: SWATCH,
-                    height: SWATCH,
-                    borderRadius: SWATCH / 2,
+                    width: swatch,
+                    height: swatch,
+                    borderRadius: swatch / 2,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: color ? groupColorValue(color, theme) : "transparent",
@@ -249,8 +252,8 @@ export function AppearanceFields({
                   onChange({ ...value, icon: iconName ? { kind: "lucide", name: iconName } : null });
                 }}
                 style={({ pressed }) => ({
-                  width: ICON_CELL,
-                  height: ICON_CELL,
+                  width: iconCell,
+                  height: iconCell,
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
@@ -286,7 +289,7 @@ export function AppearanceFields({
             accessibilityLabel={t("editor.emojiIcon")}
             style={{
               width: 64,
-              minHeight: 34,
+              minHeight: touch ? field : 34,
               paddingHorizontal: 10,
               borderRadius: 8,
               borderWidth: 1,
@@ -321,6 +324,7 @@ export function GroupEditorModal({
   onClose(): void;
   theme: PluginTheme;
 }) {
+  const sizes = useSizes();
   const t = useT();
   const { state, createGroup, updateGroup } = useGroups();
   const [draft, setDraft] = useState<GroupDraft>(EMPTY_DRAFT);
@@ -380,14 +384,14 @@ export function GroupEditorModal({
             autoFocus
             accessibilityLabel={t("editor.groupName")}
             style={{
-              minHeight: 34,
+              minHeight: sizes.touch ? sizes.field : 34,
               paddingHorizontal: 10,
               borderRadius: 8,
               borderWidth: 1,
               borderColor: theme.colors.border,
               backgroundColor: theme.colors.surface1,
               color: theme.colors.foreground,
-              fontSize: 13,
+              fontSize: sizes.text,
             }}
           />
         </View>
@@ -574,6 +578,7 @@ export function GroupHeader({
   const [buttonHovered, setButtonHovered] = useState(false);
   const [addHovered, setAddHovered] = useState(false);
   const [marksHovered, setMarksHovered] = useState(false);
+  const sizes = useSizes();
   const color = groupColorValue(group.color, theme);
   const showActions = SHOW_ACTIONS_ALWAYS || hovered || buttonHovered;
   return (
@@ -633,9 +638,9 @@ export function GroupHeader({
         onHoverOut={() => setAddHovered(false)}
         onPress={onAdd}
         style={({ pressed }) => ({
-          width: 28,
-          height: 28,
-          marginVertical: -3,
+          width: sizes.buttonWidth,
+          height: sizes.buttonHeight,
+          marginVertical: sizes.buttonInset,
           marginHorizontal: 2 - 6,
           borderRadius: 6,
           alignItems: "center",
@@ -643,7 +648,7 @@ export function GroupHeader({
           backgroundColor: pressed || addHovered ? theme.colors.surface2 : "transparent",
         })}
       >
-        <Icon name="Plus" color={addHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={14} />
+        <Icon name="Plus" color={addHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={sizes.icon} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -653,9 +658,9 @@ export function GroupHeader({
         onPress={onMenu}
         style={({ pressed }) => ({
           // Same size and right edge as the view header buttons, so the ⋯ lines up under them.
-          width: 28,
-          height: 28,
-          marginVertical: -3,
+          width: sizes.buttonWidth,
+          height: sizes.buttonHeight,
+          marginVertical: sizes.buttonInset,
           borderRadius: 6,
           alignItems: "center",
           justifyContent: "center",
@@ -663,7 +668,7 @@ export function GroupHeader({
           backgroundColor: pressed || buttonHovered ? theme.colors.surface2 : "transparent",
         })}
       >
-        <Icon name="Ellipsis" color={theme.colors.foregroundMuted} size={14} />
+        <Icon name="Ellipsis" color={theme.colors.foregroundMuted} size={sizes.icon} />
       </Pressable>
     </Pressable>
   );

@@ -12,7 +12,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { swallowNextClick } from "./web";
+import { keepPointer, swallowNextClick } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface DomNode {
@@ -54,9 +54,18 @@ interface Session {
   startPointer: number;
   /** How far a stuck (sticky) heading sat below its layout slot when the drag started. */
   stuck: number;
+  /** Pointer travel between the press and the start of the drag. */
+  lead: number;
+  /** Pointer travel since the press. */
   dy: number;
   target: DropTarget | null;
   timer: ReturnType<typeof setInterval>;
+}
+
+/** Where a heading was pressed, and on touch its top at that time (page coordinates; null until measured). */
+interface Press {
+  readonly pageY: number;
+  top: number | null;
 }
 
 const IS_WEB = Platform.OS === "web";
@@ -96,6 +105,7 @@ export function useDragController({
   pinnedKeys,
   projectKeys,
   workspaceKeys,
+  sectionOf,
   onDrop,
 }: {
   /** Top-level group ids in display order. */
@@ -110,6 +120,11 @@ export function useDragController({
   projectKeys(groupId: string | null): string[];
   /** Workspace keys of a project in display order (rows outside the Pinned section). */
   workspaceKeys(projectKey: string): string[];
+  /**
+   * Siblings the view keeps together whatever their stored order (starred ones first, projects by host) share
+   * a section. An item is only dropped inside its own, or it would jump back after the drop.
+   */
+  sectionOf(kind: DragItem["kind"], key: string): string;
   onDrop(item: DragItem, target: DropTarget): void;
 }) {
   const scrollRef = useRef<ScrollView>(null);
@@ -117,8 +132,8 @@ export function useDragController({
   const [dragging, setDragging] = useState<DragItem | null>(null);
   const [armed, setArmed] = useState(false);
   const [target, setTarget] = useState<DropTarget | null>(null);
-  const live = useRef({ groupIds, subgroupIds, parentOf, pinnedKeys, projectKeys, workspaceKeys, onDrop });
-  live.current = { groupIds, subgroupIds, parentOf, pinnedKeys, projectKeys, workspaceKeys, onDrop };
+  const live = useRef({ groupIds, subgroupIds, parentOf, pinnedKeys, projectKeys, workspaceKeys, sectionOf, onDrop });
+  live.current = { groupIds, subgroupIds, parentOf, pinnedKeys, projectKeys, workspaceKeys, sectionOf, onDrop };
   const session = useRef<Session | null>(null);
   const armedRef = useRef(false);
   const layout = useRef({
@@ -215,6 +230,17 @@ export function useDragController({
       return projectTop(item.key, item.groupId);
     };
 
+    /** The drop at `index` among `keys` without `self`, kept inside its section; null when it stays in place. */
+    const positionAt = (kind: DragItem["kind"], keys: string[], self: string, index: number): DropTarget | null => {
+      const { sectionOf } = live.current;
+      const own = sectionOf(kind, self);
+      const sections = keys.filter((key) => key !== self).map((key) => sectionOf(kind, key));
+      const first = sections.indexOf(own);
+      if (first < 0) return null;
+      const kept = Math.min(Math.max(index, first), sections.lastIndexOf(own) + 1);
+      return kept === keys.indexOf(self) ? null : { kind: "position", index: kept };
+    };
+
     const computeTarget = (item: DragItem, pointer: number): DropTarget | null => {
       if (item.kind === "workspace") {
         const keys = live.current.workspaceKeys(item.projectKey);
@@ -224,7 +250,7 @@ export function useDragController({
           const span = layout.rows.get(key);
           return span ? top + span.y + span.height / 2 < pointer : false;
         }).length;
-        return index === keys.indexOf(item.key) ? null : { kind: "position", index };
+        return positionAt(item.kind, keys, item.key, index);
       }
       if (item.kind === "pinned") {
         const keys = live.current.pinnedKeys;
@@ -233,7 +259,7 @@ export function useDragController({
           const span = layout.pinned.get(key);
           return span ? layout.pinnedSection + layout.pinnedList + span.y + span.height / 2 < pointer : false;
         }).length;
-        return index === keys.indexOf(item.key) ? null : { kind: "position", index };
+        return positionAt(item.kind, keys, item.key, index);
       }
       if (item.kind === "subgroup") {
         // Only among the parent's subgroups: moving to another group stays in the menu.
@@ -243,7 +269,7 @@ export function useDragController({
           const span = layout.subgroups.get(id);
           return span ? subgroupTop(id, item.parentId) + span.height / 2 < pointer : false;
         }).length;
-        return index === keys.indexOf(item.id) ? null : { kind: "position", index };
+        return positionAt(item.kind, keys, item.id, index);
       }
       const ids = live.current.groupIds;
       if (item.kind === "group") {
@@ -252,7 +278,7 @@ export function useDragController({
           const span = layout.groups.get(id);
           return span ? span.y + span.height / 2 < pointer : false;
         }).length;
-        return index === ids.indexOf(item.id) ? null : { kind: "position", index };
+        return positionAt(item.kind, ids, item.id, index);
       }
       // Nearest zone wins. Keying only on "pointer inside a group span" leaves dead gaps between
       // groups, above the first group, and in the ungrouped area, where a drop silently does nothing.
@@ -293,7 +319,7 @@ export function useDragController({
           const span = layout.projects.get(key);
           return span ? projectTop(key, item.groupId) + span.height / 2 < pointer : false;
         }).length;
-        return index === keys.indexOf(item.key) ? null : { kind: "position", index };
+        return positionAt(item.kind, keys, item.key, index);
       }
       return { kind: "group", groupId: destination };
     };
@@ -328,7 +354,7 @@ export function useDragController({
       update();
     };
 
-    const start = (item: DragItem, pageY?: number) => {
+    const start = (item: DragItem, pageY: number, press: Press | null) => {
       if (session.current) return;
       remeasure();
       const key = itemKey(item);
@@ -338,9 +364,11 @@ export function useDragController({
       // that looked centered on a boundary landed on the wrong side of it.
       let grab = header / 2;
       const rect = nodes.get(`header:${key}`)?.node.getBoundingClientRect();
-      if (rect && typeof pageY === "number" && Number.isFinite(pageY)) {
-        grab = Math.min(Math.max(pageY - rect.top, 0), header);
-      }
+      const top = rect?.top ?? press?.top ?? null;
+      // The drag starts only after some travel, by when the pointer may have left the heading: grab at the press.
+      const from = press?.pageY ?? pageY;
+      if (top !== null && Number.isFinite(from)) grab = Math.min(Math.max(from - top, 0), header);
+      const lead = Number.isFinite(pageY - from) ? pageY - from : 0;
       // Web: a stuck group or project heading sits below its layout slot (the top of its block), so the
       // grab point is measured from where it shows, not from `itemTop`. The drag turns sticking off, so
       // the lifted block starts shifted by the same amount to stay under the pointer.
@@ -353,13 +381,14 @@ export function useDragController({
         startScroll: layout.scrollY,
         startPointer: itemTop(item) + stuck + grab,
         stuck,
-        dy: 0,
+        lead,
+        dy: lead,
         target: null,
         timer: setInterval(autoScroll, 16),
       };
-      translate.setValue(stuck);
       setTarget(null);
       setDragging(item);
+      update();
     };
 
     const end = (commit: boolean) => {
@@ -400,7 +429,7 @@ export function useDragController({
       start,
       move(dy: number) {
         if (!session.current) return;
-        session.current.dy = dy;
+        session.current.dy = session.current.lead + dy;
         update();
       },
       end,
@@ -537,11 +566,25 @@ export function DragHandle({
 }) {
   const live = useRef({ drag, item });
   live.current = { drag, item };
+  const handle = useRef<View>(null);
+  const press = useRef<Press | null>(null);
   const responder = useMemo(
     () =>
       PanResponder.create({
+        // Never takes the press itself (the heading's buttons need it), only notes where it was.
+        onStartShouldSetPanResponderCapture: (event) => {
+          const { pageX, pageY } = event.nativeEvent;
+          const pressed: Press = { pageY, top: null };
+          press.current = pressed;
+          if (IS_WEB) keepPointer(handle, { pageX, pageY }, MOVE_THRESHOLD);
+          else
+            handle.current?.measure((_x, _y, _width, _height, _pageX, top) => {
+              if (Number.isFinite(top)) pressed.top = top;
+            });
+          return false;
+        },
         onMoveShouldSetPanResponderCapture: (_event, gesture) => live.current.drag.canStart(gesture),
-        onPanResponderGrant: (event) => live.current.drag.start(live.current.item, event.nativeEvent.pageY),
+        onPanResponderGrant: (event) => live.current.drag.start(live.current.item, event.nativeEvent.pageY, press.current),
         onPanResponderMove: (_event, gesture) => live.current.drag.move(gesture.dy),
         onPanResponderRelease: () => live.current.drag.end(true),
         onPanResponderTerminate: () => live.current.drag.end(false),
@@ -552,6 +595,8 @@ export function DragHandle({
   );
   return (
     <View
+      ref={handle}
+      collapsable={false}
       {...responder.panHandlers}
       onLayout={(event) => {
         drag.onHeaderLayout(item)(event);

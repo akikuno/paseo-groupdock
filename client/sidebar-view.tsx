@@ -47,13 +47,14 @@ import { MoveGroupModal, MoveProjectModal, type ProjectTarget } from "./move-pro
 import { ProjectMark } from "./project-icon";
 import { ProjectMenuModal, type ProjectMenuTarget } from "./project-menu";
 import { MarkButtons } from "./mark-buttons";
-import { MarksContext, useMarks } from "./marks";
+import { MarksContext, useMarks, useSaveOrTell } from "./marks";
 import { starredFirst } from "../shared/marks";
 import { tint } from "./tint";
 import { BulkArchiveModal } from "./bulk-archive";
 import { applyStoredOrder, moveKey } from "../shared/pinned-order";
 import { usePinnedOrder } from "./pinned-order";
 import { useWorkspaceOrder } from "./workspace-order";
+import { useReportCompact, useSizes } from "./touch";
 import { UrgentDot, mostUrgent, useWorkspaceIndicators } from "./urgent-status";
 import { indicatorColor } from "./status-indicator";
 import { type FilterOptions, ViewOptionsHeader } from "./view-options";
@@ -163,13 +164,6 @@ const STICKY_PROJECT_Z = 2;
 /** Left padding of every heading, before its chevron: the chevron starts under the search icon. */
 const HEADING_INSET = LIST_INSET;
 
-/**
- * Size of a heading's trailing icon buttons (+ and ⋯). Matches the view header buttons, so with the
- * same right padding the ⋯ lines up under the view options button and is easy to tap on touch.
- */
-const HEADING_BUTTON = 28;
-/** Pulls the buttons into the heading's padding so the larger target keeps the heading height. */
-const HEADING_BUTTON_INSET = -3;
 
 /** A group's frame: the colored line down its left edge, the tint of its heading and body, and its corners. */
 const GROUP_LINE = 3;
@@ -203,6 +197,7 @@ function HeadingButton({
   onHoverChange(hovered: boolean): void;
   theme: PluginSidebarViewProps["theme"];
 }) {
+  const sizes = useSizes();
   const [hovered, setHovered] = useState(false);
   return (
     <Pressable
@@ -218,9 +213,10 @@ function HeadingButton({
       }}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: HEADING_BUTTON,
-        height: HEADING_BUTTON,
-        marginVertical: HEADING_BUTTON_INSET,
+        width: sizes.buttonWidth,
+        height: sizes.buttonHeight,
+        // Into the heading's padding, so the larger target keeps the heading height.
+        marginVertical: sizes.buttonInset,
         marginLeft,
         borderRadius: 6,
         alignItems: "center",
@@ -229,13 +225,14 @@ function HeadingButton({
         backgroundColor: pressed || hovered ? theme.colors.surface2 : "transparent",
       })}
     >
-      <Icon name={icon} color={hovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={14} />
+      <Icon name={icon} color={hovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={sizes.icon} />
     </Pressable>
   );
 }
 
-function projectHeadingPadTop(tight: boolean, nested: boolean): number {
-  return tight ? 4 : nested ? 8 : 16;
+/** Touch headings are tall already, so nested ones need no extra space above. */
+function projectHeadingPadTop(tight: boolean, nested: boolean, touch: boolean): number {
+  return tight || (nested && touch) ? 4 : nested ? 8 : 16;
 }
 
 /**
@@ -306,6 +303,7 @@ function ProjectHeader({
   const [hovered, setHovered] = useState(false);
   const [buttonHovered, setButtonHovered] = useState(false);
   const showActions = SHOW_ACTIONS_ALWAYS || hovered || buttonHovered;
+  const sizes = useSizes();
   /** Nothing to open (empty project or all rows pinned) falls back to plain toggling, chevron included. */
   const openMode = onOpenTop ? openTopMode : "off";
   const headerLabel =
@@ -403,7 +401,7 @@ function ProjectHeader({
     </>
   );
   /** Vertical padding lives on the pressables, so in On mode the title and chevron cover the full row height. */
-  const padY = { paddingTop: projectHeadingPadTop(tight, nested), paddingBottom: 4 };
+  const padY = { paddingTop: projectHeadingPadTop(tight, nested, sizes.touch), paddingBottom: 4 };
   const rowStyle = {
     flexDirection: "row" as const,
     alignItems: "center" as const,
@@ -440,7 +438,14 @@ function ProjectHeader({
         onPressOut={pressProps?.onPressOut}
         delayLongPress={pressProps?.delayLongPress}
         hitSlop={{ left: 4, right: 4 }}
-        style={{ justifyContent: "center", ...padY }}
+        style={{
+          justifyContent: "center",
+          ...padY,
+          // A finger needs more than the chevron: from the view's edge to the title.
+          ...(sizes.touch
+            ? { marginLeft: -HEADING_INSET, paddingLeft: HEADING_INSET, marginRight: -HEADING_GAP, paddingRight: HEADING_GAP }
+            : null),
+        }}
       >
         {chevron}
       </Pressable>
@@ -633,6 +638,7 @@ function SectionHeader({
   lineHeight: number;
 }) {
   const t = useT();
+  const sizes = useSizes();
   return (
     <Pressable
       accessibilityRole="button"
@@ -645,7 +651,8 @@ function SectionHeader({
         gap: HEADING_GAP,
         paddingLeft: HEADING_INSET,
         // Leaves the ⋯ column of other headings empty, so counts line up with group and Pinned counts.
-        paddingRight: 8 + HEADING_BUTTON + 2,
+        paddingRight: 8 + sizes.buttonWidth + 2,
+        minHeight: sizes.touch ? 44 : undefined,
         paddingTop: 8,
         paddingBottom: 4,
       }}
@@ -674,6 +681,7 @@ function SectionHeader({
 /** Paseo's filter empty state: shown when the filters hide every workspace, with a Clear filters button. */
 function FilterEmptyState({ onClear, theme }: { onClear(): void; theme: PluginSidebarViewProps["theme"] }) {
   const t = useT();
+  const { touch } = useSizes();
   const [hovered, setHovered] = useState(false);
   return (
     <View
@@ -701,7 +709,7 @@ function FilterEmptyState({ onClear, theme }: { onClear(): void; theme: PluginSi
           onHoverOut={() => setHovered(false)}
           style={({ pressed }) => ({
             paddingHorizontal: 10,
-            paddingVertical: 5,
+            paddingVertical: touch ? 12 : 5,
             borderRadius: 6,
             backgroundColor: theme.colors.surface2,
             borderWidth: 1,
@@ -715,13 +723,15 @@ function FilterEmptyState({ onClear, theme }: { onClear(): void; theme: PluginSi
   );
 }
 
-export function SidebarPlusView({ active, navigation, theme }: PluginSidebarViewProps) {
+export function SidebarPlusView({ active, navigation, theme, layout }: PluginSidebarViewProps) {
   const t = useT();
+  const sizes = useReportCompact(layout.compact);
   const { state, filters: storedFilters, clearFilters } = useDisplaySettings();
   const settings = state.status === "ready" ? state.values : DEFAULT_SETTINGS;
   const { groups: groupsDoc, moveProject, setGroupOrder, setProjectOrder: setProjectsOrder } = useGroups();
   const marks = useMarks();
   const toast = useToast();
+  const saveOrTell = useSaveOrTell();
   /** Show hidden items, dimmed; kept in memory only, so the list starts without them. */
   const [showHidden, setShowHidden] = useState(false);
   const collapse = useCollapse();
@@ -1074,6 +1084,20 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
       .filter((key) => !stored.has(key));
     return [...groupsDoc.projectOrder, ...fresh];
   };
+  /** Siblings the list keeps together whatever their stored order: starred ones first, ungrouped projects by host. */
+  const sectionOf = (kind: DragItem["kind"], key: string): string => {
+    // The Pinned section has its own order, which stars do not change.
+    if (kind === "pinned") return "";
+    const starred = marks.has("starred", kind === "project" ? "projects" : kind === "workspace" ? "workspaces" : "groups", key);
+    const host = kind === "project" && multiHost && !groupOfProject(groupsDoc, key) ? (projectHosts.get(key) ?? "") : "";
+    return `${host}|${starred}`;
+  };
+  /**
+   * The new order after a drop, of the dragged item's section only: saving the shown order of the others too
+   * would leave an item in its starred place once its star is gone.
+   */
+  const reordered = (kind: DragItem["kind"], keys: string[], key: string, index: number): string[] =>
+    moveKey(keys, key, index).filter((entry) => sectionOf(kind, entry) === sectionOf(kind, key));
   const drag = useDragController({
     groupIds: visibleGroups.map((group) => group.id),
     subgroupIds: (groupId) =>
@@ -1085,43 +1109,47 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
     pinnedKeys: pinned.map((reference) => reference.key),
     projectKeys: containerProjectKeys,
     workspaceKeys: (projectKey) => cappedProjects.get(projectKey)?.keys ?? [],
+    sectionOf,
     onDrop: (item: DragItem, target: DropTarget) => {
       if (item.kind === "workspace" && target.kind === "position") {
         // Saves the displayed order (pinned rows excluded), which also drops archived workspaces.
         const keys = cappedProjects.get(item.projectKey)?.keys ?? [];
-        void setProjectOrder(
-          item.projectKey,
-          mergeVisibleOrder(fullProjectOrder(item.projectKey), moveKey(keys, item.key, target.index)),
+        void saveOrTell(
+          setProjectOrder(
+            item.projectKey,
+            mergeVisibleOrder(fullProjectOrder(item.projectKey), reordered(item.kind, keys, item.key, target.index)),
+          ),
         );
       }
       if (item.kind === "pinned" && target.kind === "position") {
         const keys = pinned.map((reference) => reference.key);
-        void setPinnedOrder(mergeVisibleOrder(fullPinnedOrder(), moveKey(keys, item.key, target.index)));
+        void saveOrTell(setPinnedOrder(mergeVisibleOrder(fullPinnedOrder(), reordered(item.kind, keys, item.key, target.index))));
       }
       if (item.kind === "group" && target.kind === "position") {
         // The index is among visible groups; place the group among all groups, hidden ones keeping their places.
         const visibleIds = visibleGroups.map((group) => group.id);
         const merged = mergeVisibleOrder(
           groupsDoc.groups.map((group) => group.id),
-          moveKey(visibleIds, item.id, target.index),
+          reordered(item.kind, visibleIds, item.id, target.index),
         );
-        void setGroupOrder(merged);
+        void saveOrTell(setGroupOrder(merged));
       }
       if (item.kind === "subgroup" && target.kind === "position") {
         // The index is among the parent's visible subgroups; hidden groups keep their places.
         const visibleIds = visibleSubgroups(item.parentId).map((group) => group.id);
         const merged = mergeVisibleOrder(
           groupsDoc.groups.map((group) => group.id),
-          moveKey(visibleIds, item.id, target.index),
+          reordered(item.kind, visibleIds, item.id, target.index),
         );
-        void setGroupOrder(merged);
+        void saveOrTell(setGroupOrder(merged));
       }
       if (item.kind === "project" && target.kind === "position") {
         // The index is among the displayed siblings; their slots in the full order take the new order.
         const keys = containerProjectKeys(item.groupId);
-        void setProjectsOrder(mergeVisibleOrder(fullProjectsOrder(), moveKey(keys, item.key, target.index)));
+        void saveOrTell(setProjectsOrder(mergeVisibleOrder(fullProjectsOrder(), reordered(item.kind, keys, item.key, target.index))));
       }
-      if (item.kind === "project" && target.kind === "group") void moveProject(item.key, target.groupId);
+      if (item.kind === "project" && target.kind === "group")
+        void saveOrTell(moveProject(item.key, target.groupId));
     },
   });
   const pressProps = dragPressProps(drag);
@@ -1218,12 +1246,30 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
     return null;
   })();
   const viewportRef = useRef<View>(null);
-  const jump = useJumpToRow(drag.scrollRef, viewportRef, activeKey);
-  const latestJump = useJumpToRow(drag.scrollRef, viewportRef, latestKey);
   /** Stuck headings take the sidebar's own background so rows scroll out of sight under them. */
   const surface = useSurfaceBehind(viewportRef, theme);
   /** Project headings inside a group stick just below the stuck group heading. */
   const [groupHeadingHeight, setGroupHeadingHeight] = useState(0);
+  /** Height of the headings stuck above a spot's row (web; nothing sticks on native). */
+  const stuckAbove = (spot: WorkspaceSpot | null): number => {
+    if (Platform.OS !== "web" || !spot) return 0;
+    const line = densityMetrics(settings, sizes.touch).primaryLineHeight;
+    if (spot.kind === "section") return sizes.touch ? 44 : line + 12;
+    // The buttons are taller than the text, less what reaches into the padding.
+    const content = Math.max(line, sizes.buttonHeight + 2 * sizes.buttonInset);
+    if (spot.kind === "pinned") return content + 12;
+    const nested = spot.groupIds.length > 0;
+    return (nested ? groupHeadingHeight : 0) + projectHeadingPadTop(false, nested, sizes.touch) + content + 4;
+  };
+  const jump = useJumpToRow(drag.scrollRef, viewportRef, activeKey, stuckAbove(activeSpot));
+  const latestJump = useJumpToRow(drag.scrollRef, viewportRef, latestKey, stuckAbove(latestSpot));
+  const { remeasure: remeasureActive } = jump;
+  const { remeasure: remeasureLatest } = latestJump;
+  // A star, a drag, or a hidden item moves rows without resizing anything, so no layout event reports it.
+  useEffect(() => {
+    remeasureActive();
+    remeasureLatest();
+  }, [projects, pinned, groupsDoc, marks, showHidden, flatSections, remeasureActive, remeasureLatest]);
   /** Scroll view and content widths; the difference is the scrollbar gutter (web, when scrollbars take space). */
   const [listWidths, setListWidths] = useState({ view: 0, content: 0 });
   const scrollbarGutter = listWidths.content > 0 ? Math.max(0, listWidths.view - listWidths.content) : 0;
@@ -1282,7 +1328,7 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
     void viewCollapse.expand({ groups: [group, parent].flatMap((entry) => (entry ? [entry.id] : [])), projects: [key] });
     navigation.openWorkspace(reference);
   }, [created, unfiltered, groupsDoc, moveProject, viewCollapse, navigation, toast, t]);
-  const metrics = useMemo(() => densityMetrics(settings), [settings]);
+  const metrics = useMemo(() => densityMetrics(settings, sizes.touch), [settings, sizes.touch]);
   /** Workspace rows of a project sit right of the line that ties them to it. */
   const rowMetrics = useMemo(() => ({ ...metrics, rowIndent: metrics.rowIndent + PROJECT_LINE_INDENT }), [metrics]);
   const hostLabel = (hostId: string) => hostLabels.get(hostId) ?? hostId;
@@ -1312,8 +1358,8 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
     const rowDrag = manualSort;
     const tight = groupId !== null && index === 0;
     const headingHeight =
-      projectHeadingPadTop(tight, groupId !== null) +
-      Math.max(metrics.primaryLineHeight, HEADING_BUTTON + 2 * HEADING_BUTTON_INSET) +
+      projectHeadingPadTop(tight, groupId !== null, sizes.touch) +
+      Math.max(metrics.primaryLineHeight, sizes.buttonHeight + 2 * sizes.buttonInset) +
       4;
     const header = (
       <ProjectHeader
@@ -1611,6 +1657,38 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
   const menuGroupProjects = menuGroup
     ? (menuGroupParent ? membersOf(menuGroup.id) : allMembersOf(menuGroup.id)).map((project) => String(project.key))
     : [];
+  const jumpPills =
+    showActiveJump || showLatestJump ? (
+      <JumpPills
+        actions={[
+          ...(showActiveJump
+            ? [
+                {
+                  id: "active",
+                  label: t("jump.label"),
+                  accessibilityLabel: t("jump.a11y"),
+                  direction: activeCollapsed ? null : jump.offscreen,
+                  onPress: () => jumpTo(jump, activeCollapsed),
+                },
+              ]
+            : []),
+          ...(showLatestJump
+            ? [
+                {
+                  id: "latest",
+                  label: t("jump.latestLabel"),
+                  accessibilityLabel: t("jump.latestA11y"),
+                  direction: latestCollapsed || latestCappedBy ? null : latestJump.offscreen,
+                  onPress: () => jumpTo(latestJump, latestCollapsed, latestCappedBy),
+                },
+              ]
+            : []),
+        ]}
+        theme={theme}
+        fontSize={metrics.secondaryFontSize}
+        lineHeight={metrics.secondaryLineHeight}
+      />
+    ) : null;
   return (
     <MarksContext.Provider value={marks}>
     <WorkspaceDescriptorFeed hosts={hosts}>
@@ -1824,38 +1902,10 @@ export function SidebarPlusView({ active, navigation, theme }: PluginSidebarView
             </View>
             <DropIndicator drag={drag} theme={theme} />
           </ScrollView>
-          {showActiveJump || showLatestJump ? (
-            <JumpPills
-              actions={[
-                ...(showActiveJump
-                  ? [
-                      {
-                        id: "active",
-                        label: t("jump.label"),
-                        accessibilityLabel: t("jump.a11y"),
-                        direction: activeCollapsed ? null : jump.offscreen,
-                        onPress: () => jumpTo(jump, activeCollapsed),
-                      },
-                    ]
-                  : []),
-                ...(showLatestJump
-                  ? [
-                      {
-                        id: "latest",
-                        label: t("jump.latestLabel"),
-                        accessibilityLabel: t("jump.latestA11y"),
-                        direction: latestCollapsed || latestCappedBy ? null : latestJump.offscreen,
-                        onPress: () => jumpTo(latestJump, latestCollapsed, latestCappedBy),
-                      },
-                    ]
-                  : []),
-              ]}
-              theme={theme}
-              fontSize={metrics.secondaryFontSize}
-              lineHeight={metrics.secondaryLineHeight}
-            />
-          ) : null}
+          {sizes.touch ? null : jumpPills}
         </View>
+        {/* Below the list on touch, where a floating pill would cover a heading and its buttons. */}
+        {sizes.touch ? jumpPills : null}
         <GroupEditorModal
           open={editing !== undefined}
           group={editing ?? null}

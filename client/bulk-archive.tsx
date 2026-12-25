@@ -9,6 +9,7 @@ import type { ProjectTarget } from "./move-project";
 import { selectPullRequestFields } from "./pull-request-fields";
 import { useMinuteNow } from "./snapshot-fields";
 import { StatusIndicator, statusLabel } from "./status-indicator";
+import { useSizes } from "./touch";
 import { BackButton } from "./workspace-actions";
 import { descriptorKey, useDescriptorLookup } from "./workspace-descriptors";
 
@@ -108,6 +109,7 @@ const WorkspaceChoice = memo(function WorkspaceChoice({
 }) {
   const t = useT();
   const row = useWorkspace(reference, selectRow, sameRow);
+  const { touch } = useSizes();
   if (!row) return null;
   const note = reasons
     .map((reason) => (typeof reason === "string" ? t(`bulkArchive.reason.${reason}`) : statusLabel(t, reason.status)))
@@ -123,7 +125,7 @@ const WorkspaceChoice = memo(function WorkspaceChoice({
         alignItems: "flex-start",
         gap: 8,
         paddingHorizontal: 10,
-        paddingVertical: 6,
+        paddingVertical: touch ? 12 : 6,
         borderRadius: 8,
         backgroundColor: pressed || hovered ? theme.colors.surface2 : "transparent",
       })}
@@ -133,7 +135,7 @@ const WorkspaceChoice = memo(function WorkspaceChoice({
       </View>
       <StatusIndicator indicator={row.indicator} kind={row.kind} theme={theme} height={ROW_LINE_HEIGHT} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 13, lineHeight: ROW_LINE_HEIGHT }}>
+        <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: touch ? 15 : 13, lineHeight: ROW_LINE_HEIGHT }}>
           {row.title}
         </Text>
         {row.branch || note ? (
@@ -160,6 +162,7 @@ function SectionHeader({
   theme: PluginTheme;
 }) {
   const t = useT();
+  const { touch } = useSizes();
   const count = keys.filter((key) => selected.has(key)).length;
   const all = keys.length > 0 && count === keys.length;
   return (
@@ -173,7 +176,7 @@ function SectionHeader({
         accessibilityState={{ checked: all ? true : count > 0 ? "mixed" : false }}
         onPress={() => onSetMany(keys, !all)}
         hitSlop={6}
-        style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: touch ? 40 : undefined }}
       >
         <Checkbox checked={all} mixed={count > 0} theme={theme} />
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>{t("bulkArchive.selectAll")}</Text>
@@ -183,22 +186,23 @@ function SectionHeader({
 }
 
 function ChipButton({ label, onPress, theme }: { label: string; onPress(): void; theme: PluginTheme }) {
+  const { touch } = useSizes();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-        height: 24,
-        paddingHorizontal: 10,
-        borderRadius: 12,
+        height: touch ? 40 : 24,
+        paddingHorizontal: touch ? 14 : 10,
+        borderRadius: touch ? 20 : 12,
         borderWidth: 1,
         borderColor: theme.colors.border,
         justifyContent: "center",
         backgroundColor: pressed || hovered ? theme.colors.surface2 : theme.colors.surface1,
       })}
     >
-      <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>{label}</Text>
+      <Text style={{ color: theme.colors.foreground, fontSize: touch ? 14 : 12 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -232,6 +236,7 @@ function BulkArchiveBody({
   const toast = useToast();
   const now = useMinuteNow();
   const lookup = useDescriptorLookup();
+  const sizes = useSizes();
   const [query, setQuery] = useState("");
   const [manual, setManual] = useState<Set<string> | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -469,15 +474,15 @@ function BulkArchiveBody({
             autoCapitalize="none"
             autoCorrect={false}
             style={{
-              minHeight: 32,
+              minHeight: sizes.field,
               paddingLeft: 30,
-              paddingRight: query ? 36 : 10,
+              paddingRight: query ? (sizes.touch ? 44 : 36) : 10,
               borderRadius: 8,
               borderWidth: 1,
               borderColor: theme.colors.border,
               backgroundColor: theme.colors.surface1,
               color: theme.colors.foreground,
-              fontSize: 13,
+              fontSize: sizes.text,
             }}
           />
           {query ? (
@@ -487,9 +492,9 @@ function BulkArchiveBody({
               onPress={() => setQuery("")}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
                 position: "absolute",
-                right: 6,
-                width: 24,
-                height: 24,
+                right: sizes.touch ? 2 : 6,
+                width: sizes.touch ? 40 : 24,
+                height: sizes.touch ? 40 : 24,
                 borderRadius: 4,
                 alignItems: "center",
                 justifyContent: "center",

@@ -1,16 +1,12 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Text, View } from "react-native";
+import { useSizes } from "./touch";
 
-/** Chip height: the view header's icon size, so counts and icons share one column. */
-const CHIP_SIZE = 16;
-
-/** Width of a heading's count column: a view header button, so the count centers under the new group button. */
-const COLUMN_WIDTH = 28;
-
-/** A count centered in a header-button-wide column (headings without a + button). */
+/** A count centered in a heading-button-wide column (headings without a + button), under the new group button. */
 export function CountColumn({ count, theme, marginRight }: { count: number; theme: PluginTheme; marginRight?: number }) {
+  const { buttonWidth } = useSizes();
   return (
-    <View style={{ minWidth: COLUMN_WIDTH, marginRight, alignItems: "center" }}>
+    <View style={{ minWidth: buttonWidth, marginRight, alignItems: "center" }}>
       <CountChip count={count} theme={theme} />
     </View>
   );
@@ -31,11 +27,12 @@ export function CountChip({
   marginRight?: number;
   color?: string;
 }) {
+  const { chip, chipFont } = useSizes();
   return (
     <View
       style={{
-        minWidth: CHIP_SIZE,
-        height: CHIP_SIZE,
+        minWidth: chip,
+        height: chip,
         paddingHorizontal: 4,
         marginRight,
         borderRadius: 4,
@@ -49,7 +46,7 @@ export function CountChip({
       {color ? (
         <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: color, opacity: 0.15 }} />
       ) : null}
-      <Text style={{ color: color ?? theme.colors.foregroundMuted, fontSize: 10, lineHeight: CHIP_SIZE, fontWeight: "600" }}>
+      <Text style={{ color: color ?? theme.colors.foregroundMuted, fontSize: chipFont, lineHeight: chip, fontWeight: "600" }}>
         {count}
       </Text>
     </View>

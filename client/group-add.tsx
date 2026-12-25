@@ -7,6 +7,7 @@ import { createFolderRpc, listFoldersRpc } from "../shared/folders";
 import type { Group } from "../shared/groups";
 import { Button } from "./group-editor";
 import { useT } from "./i18n";
+import { useSizes } from "./touch";
 import { MenuItem } from "./workspace-actions";
 
 /** A workspace just created from a group's + button, waiting to be listed so its project can join the group. */
@@ -40,8 +41,9 @@ function Caption({ text, theme }: { text: string; theme: PluginTheme }) {
 
 /** Folder above a project's root, on Windows or POSIX paths; null when there is none. */
 function folderAbove(rootPath: string | null | undefined): string | null {
-  const above = rootPath?.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
-  if (!above) return null;
+  if (!rootPath) return null;
+  const above = rootPath.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "");
+  if (!above) return rootPath.startsWith("/") ? "/" : null;
   return /^[a-z]:$/i.test(above) ? `${above}\\` : above;
 }
 
@@ -74,12 +76,15 @@ function FolderPicker({
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** A folder is being opened: until it shows, nothing may be created in the one still on screen. */
+  const [loading, setLoading] = useState(false);
   /** Only the latest request may change what is shown. */
   const request = useRef(0);
 
   const open = useCallback(
     async (path: string | null, fallback = false) => {
       const id = ++request.current;
+      setLoading(true);
       setError(null);
       try {
         const next = await listFolders({ path }).catch((failure: unknown) => {
@@ -92,6 +97,8 @@ function FolderPicker({
         setNewFolder(null);
       } catch (failure) {
         if (id === request.current) setError(errorText(failure));
+      } finally {
+        if (id === request.current) setLoading(false);
       }
     },
     [listFolders],
@@ -105,7 +112,7 @@ function FolderPicker({
 
   const addFolder = async () => {
     const name = newFolder?.trim();
-    if (busy || pendingPath || !current?.path || !name) return;
+    if (busy || loading || pendingPath || !current?.path || !name) return;
     setBusy(true);
     setError(null);
     try {
@@ -119,7 +126,7 @@ function FolderPicker({
     }
   };
   const create = async () => {
-    if (!current?.path) return;
+    if (busy || loading || !current?.path) return;
     setBusy(true);
     setError(null);
     try {
@@ -131,12 +138,15 @@ function FolderPicker({
     }
   };
   /** Typed but not opened yet: the button must not create in a folder other than the one in the field. */
-  const pendingPath = draft.trim() !== (current?.path ?? "");
+  const pendingPath = draft !== (current?.path ?? "") && draft.trim() !== (current?.path ?? "");
+  /** Spaces around a typed path are dropped, but the path of the folder on screen is used as it is. */
+  const openDraft = () => void open(draft === current?.path ? draft : draft.trim());
   const folderName = current?.path.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  const sizes = useSizes();
   const inputStyle = {
     flex: 1,
     minWidth: 0,
-    height: 32,
+    height: sizes.field,
     paddingVertical: 0,
     paddingHorizontal: 8,
     borderRadius: 6,
@@ -144,7 +154,7 @@ function FolderPicker({
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface1,
     color: theme.colors.foreground,
-    fontSize: 13,
+    fontSize: sizes.text,
   };
 
   return (
@@ -154,7 +164,7 @@ function FolderPicker({
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          onSubmitEditing={() => void open(draft)}
+          onSubmitEditing={openDraft}
           accessibilityLabel={t("groupAdd.path")}
           placeholder={t("groupAdd.path")}
           placeholderTextColor={theme.colors.foregroundMuted}
@@ -163,10 +173,18 @@ function FolderPicker({
           editable={!busy}
           style={inputStyle}
         />
-        <Button label={t("groupAdd.open")} disabled={busy || !pendingPath} onPress={() => void open(draft)} theme={theme} />
+        <Button label={t("groupAdd.open")} disabled={busy || !pendingPath} onPress={openDraft} theme={theme} />
       </View>
       {newFolder !== null ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10 }}>
+        <View
+          style={{
+            // On touch the name takes a line of its own, above its buttons.
+            flexDirection: sizes.touch ? "column" : "row",
+            alignItems: sizes.touch ? "stretch" : "center",
+            gap: 8,
+            paddingHorizontal: 10,
+          }}
+        >
           <TextInput
             value={newFolder}
             onChangeText={setNewFolder}
@@ -178,26 +196,28 @@ function FolderPicker({
             autoCapitalize="none"
             autoCorrect={false}
             editable={!busy}
-            style={inputStyle}
+            style={sizes.touch ? { ...inputStyle, flex: undefined } : inputStyle}
           />
-          <Button
-            label={t("groupAdd.addFolder")}
-            disabled={busy || pendingPath || !newFolder.trim()}
-            onPress={() => void addFolder()}
-            theme={theme}
-          />
-          <Button
-            label={t("common.cancel")}
-            disabled={busy}
-            onPress={() => {
-              setError(null);
-              setNewFolder(null);
-            }}
-            theme={theme}
-          />
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+            <Button
+              label={t("groupAdd.addFolder")}
+              disabled={busy || loading || pendingPath || !newFolder.trim()}
+              onPress={() => void addFolder()}
+              theme={theme}
+            />
+            <Button
+              label={t("common.cancel")}
+              disabled={busy}
+              onPress={() => {
+                setError(null);
+                setNewFolder(null);
+              }}
+              theme={theme}
+            />
+          </View>
         </View>
       ) : null}
-      <ScrollView nestedScrollEnabled style={{ height: 220, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, marginHorizontal: 10 }}>
+      <ScrollView nestedScrollEnabled style={{ height: sizes.touch ? 288 : 220, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, marginHorizontal: 10 }}>
         {current && current.parent !== null ? (
           <MenuItem
             label={t("groupAdd.parent")}
@@ -211,7 +231,7 @@ function FolderPicker({
           <MenuItem
             label={t("groupAdd.newFolder")}
             icon="FolderPlus"
-            disabled={busy || pendingPath}
+            disabled={busy || loading || pendingPath}
             onPress={() => {
               setError(null);
               setNewFolder("");
@@ -238,7 +258,7 @@ function FolderPicker({
         <Button
           label={folderName ? t("groupAdd.createIn", { name: folderName }) : t("common.create")}
           tone="primary"
-          disabled={busy || pendingPath || newFolder !== null || !current?.path}
+          disabled={busy || loading || pendingPath || newFolder !== null || !current?.path}
           onPress={() => void create()}
           theme={theme}
         />

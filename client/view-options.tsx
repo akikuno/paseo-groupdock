@@ -24,6 +24,7 @@ import { type FilterKind, type Filters, UNLABELLED_KEY, hasActiveFilters } from 
 import { useDisplaySettings } from "./display-settings";
 import { hostColorValue } from "./group-editor";
 import { type MessageKey, type Translate, useT } from "./i18n";
+import { useSizes } from "./touch";
 import { useEscapeKey } from "./web";
 
 const FIELD_LABELS: Record<RowField, MessageKey> = {
@@ -103,7 +104,6 @@ const INDENT_OPTIONS: readonly Option<Indentation>[] = [
   { label: "options.large", value: "large" },
 ];
 
-const ROW_HEIGHT = 34;
 /** Every segmented control has the same width, split evenly between its segments. */
 const SEGMENTED_WIDTH = 228;
 /** The Order row has four segments, so it takes the width the other rows leave unused. */
@@ -144,7 +144,6 @@ const USE_NATIVE_DRIVER = Platform.OS !== "web";
 const SLIDE = { duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER };
 
 const TRACK_PADDING = 2;
-const TRACK_HEIGHT = 28;
 
 /** iOS segmented control: gray track, raised thumb that slides to the selection, equal-width segments. */
 function Segmented<Value extends string>({
@@ -166,6 +165,8 @@ function Segmented<Value extends string>({
   width?: number;
 }) {
   const t = useT();
+  const { touch } = useSizes();
+  const trackHeight = touch ? 36 : 28;
   const segmentWidth = (width - TRACK_PADDING * 2) / options.length;
   const selectedIndex = Math.max(
     0,
@@ -182,7 +183,7 @@ function Segmented<Value extends string>({
       accessibilityLabel={label}
       style={{
         width,
-        height: TRACK_HEIGHT,
+        height: trackHeight,
         flexDirection: "row",
         padding: TRACK_PADDING,
         borderRadius: 9,
@@ -199,7 +200,7 @@ function Segmented<Value extends string>({
             top: TRACK_PADDING,
             left: TRACK_PADDING,
             width: segmentWidth,
-            height: TRACK_HEIGHT - TRACK_PADDING * 2,
+            height: trackHeight - TRACK_PADDING * 2,
             borderRadius: 7,
             transform: [
               {
@@ -279,23 +280,26 @@ function OptionRow({
   theme: PluginTheme;
   children: ReactNode;
 }) {
+  const sizes = useSizes();
   return (
     <View
       style={{
-        minHeight: small ? 28 : ROW_HEIGHT,
+        minHeight: small ? sizes.preferenceRow - 6 : sizes.preferenceRow,
         marginVertical: small ? 0 : 2,
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
+        // On a phone a control too wide to share the line goes below its label, instead of cutting the label off.
+        flexWrap: sizes.touch ? "wrap" : "nowrap",
+        columnGap: 12,
+        rowGap: 2,
       }}
     >
       <Text
-        numberOfLines={1}
+        numberOfLines={sizes.touch ? undefined : 1}
         style={{
-          flex: 1,
-          minWidth: 0,
+          ...(sizes.touch ? { flexGrow: 1, flexShrink: 1, maxWidth: "100%" } : { flex: 1, minWidth: 0 }),
           color: small ? theme.colors.foregroundMuted : theme.colors.foreground,
-          fontSize: small ? 12 : 13,
+          fontSize: (small ? 12 : 13) + (sizes.touch ? 2 : 0),
         }}
       >
         {label}
@@ -323,6 +327,7 @@ function NumberRow({
   disabled: boolean;
   theme: PluginTheme;
 }) {
+  const sizes = useSizes();
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft === null) return;
@@ -348,7 +353,7 @@ function NumberRow({
         editable={!disabled}
         style={{
           width: 64,
-          height: 28,
+          height: sizes.touch ? 40 : 28,
           paddingVertical: 0,
           paddingHorizontal: 8,
           textAlign: "right",
@@ -357,7 +362,7 @@ function NumberRow({
           borderColor: theme.colors.border,
           backgroundColor: theme.colors.surface1,
           color: theme.colors.foreground,
-          fontSize: 13,
+          fontSize: sizes.text,
           opacity: disabled ? 0.5 : 1,
           // Web: no focus ring on the input; the border already frames it.
           outlineWidth: 0,
@@ -455,6 +460,7 @@ function SwitchRow({
   disabled: boolean;
   theme: PluginTheme;
 }) {
+  const sizes = useSizes();
   const progress = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
     Animated.timing(progress, { ...SLIDE, toValue: value ? 1 : 0 }).start();
@@ -469,7 +475,7 @@ function SwitchRow({
       disabled={disabled}
       onPress={() => onChange(!value)}
       style={{
-        minHeight: ROW_HEIGHT,
+        minHeight: sizes.preferenceRow,
         marginVertical: 2,
         flexDirection: "row",
         alignItems: "center",
@@ -477,7 +483,10 @@ function SwitchRow({
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: 13 }}>
+      <Text
+        numberOfLines={sizes.touch ? 2 : 1}
+        style={{ flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: sizes.touch ? 15 : 13 }}
+      >
         {label}
       </Text>
       <View
@@ -577,6 +586,7 @@ function FilterDisclosure({
   accessibilityLabel?: string;
 }) {
   const t = useT();
+  const sizes = useSizes();
   return (
     <Pressable
       accessibilityRole="button"
@@ -585,7 +595,7 @@ function FilterDisclosure({
       disabled={disabled}
       onPress={onToggle}
       style={({ pressed }) => ({
-        minHeight: ROW_HEIGHT,
+        minHeight: sizes.preferenceRow,
         marginVertical: 2,
         flexDirection: "row",
         alignItems: "center",
@@ -593,7 +603,7 @@ function FilterDisclosure({
         opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
       })}
     >
-      <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 13 }}>
+      <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: sizes.touch ? 15 : 13 }}>
         {label}
       </Text>
       <Text
@@ -603,7 +613,7 @@ function FilterDisclosure({
           minWidth: 0,
           textAlign: "right",
           color: active ? theme.colors.accent : theme.colors.foregroundMuted,
-          fontSize: 13,
+          fontSize: sizes.touch ? 15 : 13,
         }}
       >
         {summary}
@@ -631,6 +641,7 @@ function FilterChoice({
   disabled: boolean;
   theme: PluginTheme;
 }) {
+  const sizes = useSizes();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -639,7 +650,7 @@ function FilterChoice({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 30,
+        minHeight: sizes.touch ? sizes.preferenceRow : 30,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
@@ -647,7 +658,7 @@ function FilterChoice({
       })}
     >
       {icon ? <Icon name={icon} color={theme.colors.foregroundMuted} size={13} /> : null}
-      <Text numberOfLines={1} style={{ flexShrink: 1, color: theme.colors.foreground, fontSize: 13 }}>
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: theme.colors.foreground, fontSize: sizes.touch ? 15 : 13 }}>
         {label}
       </Text>
       <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: theme.colors.foregroundMuted, fontSize: 12 }}>
@@ -697,6 +708,7 @@ function HeaderButton({
   const [focused, setFocused] = useState(false);
   /** Set once the pointer or keyboard focus has rested on the button: the tooltip waits, the fill does not. */
   const [tipShown, setTipShown] = useState(false);
+  const sizes = useSizes();
   const resting = hovered || focused;
   useEffect(() => {
     if (!resting) {
@@ -726,8 +738,8 @@ function HeaderButton({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={({ pressed }) => ({
-          width: 28,
-          height: 28,
+          width: sizes.tool,
+          height: sizes.tool,
           borderRadius: 6,
           alignItems: "center",
           justifyContent: "center",
@@ -742,7 +754,7 @@ function HeaderButton({
           pointerEvents="none"
           style={{
             position: "absolute",
-            top: 28,
+            top: sizes.tool,
             right: 0,
             zIndex: 2,
             paddingHorizontal: 6,
@@ -800,6 +812,7 @@ export function ViewOptionsHeader({
   onShowHiddenChange(value: boolean): void;
 }) {
   const t = useT();
+  const sizes = useSizes();
   const [expandedFilter, setExpandedFilter] = useState<FilterKind | null>(null);
   const toggleExpanded = (kind: FilterKind) => setExpandedFilter((current) => (current === kind ? null : kind));
   const [hostColorsExpanded, setHostColorsExpanded] = useState(false);
@@ -821,7 +834,7 @@ export function ViewOptionsHeader({
   const showLabelFilter = filterOptions.labels.length > 0 || storedFilters.labels.length > 0;
   const newGroup = (
     <HeaderButton label={t("common.newGroup")} onPress={onNewGroup} theme={theme}>
-      {(color) => <Icon name="ListPlus" size={16} color={color} />}
+      {(color) => <Icon name="ListPlus" size={sizes.toolIcon} color={color} />}
     </HeaderButton>
   );
   return (
@@ -831,7 +844,7 @@ export function ViewOptionsHeader({
           flexDirection: "row",
           alignItems: "center",
           // Space between the search box and the header buttons.
-          gap: 12,
+          gap: sizes.touch ? 6 : 12,
           paddingLeft: 8,
           paddingRight: 8 + rightInset,
           paddingVertical: 6,
@@ -865,7 +878,7 @@ export function ViewOptionsHeader({
             onPress={() => onSetAllCollapsed(!allCollapsed)}
             theme={theme}
           >
-            {(color) => <Icon name={allCollapsed ? "UnfoldVertical" : "FoldVertical"} size={16} color={color} />}
+            {(color) => <Icon name={allCollapsed ? "UnfoldVertical" : "FoldVertical"} size={sizes.toolIcon} color={color} />}
           </HeaderButton>
           <HeaderButton
             label={t(showHidden ? "marks.concealHidden" : "marks.showHidden")}
@@ -873,10 +886,10 @@ export function ViewOptionsHeader({
             onPress={() => onShowHiddenChange(!showHidden)}
             theme={theme}
           >
-            {(color) => <Icon name={showHidden ? "Eye" : "EyeOff"} size={16} color={color} />}
+            {(color) => <Icon name={showHidden ? "Eye" : "EyeOff"} size={sizes.toolIcon} color={color} />}
           </HeaderButton>
           <HeaderButton label={t("options.preferences")} onPress={() => setOpen(true)} theme={theme}>
-            {(color) => <SlidersIcon color={color} />}
+            {(color) => <SlidersIcon color={color} size={sizes.toolIcon} />}
           </HeaderButton>
         </View>
       </View>
@@ -899,7 +912,7 @@ export function ViewOptionsHeader({
           <Icon name="ListFilter" color={theme.colors.foregroundMuted} size={14} />
           <Text
             numberOfLines={1}
-            style={{ flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: 12 }}
+            style={{ flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: sizes.touch ? 14 : 12 }}
           >
             {t("filter.active", {
               summary: [
@@ -912,7 +925,7 @@ export function ViewOptionsHeader({
             })}
           </Text>
           <HeaderButton label={t("filter.clearAll")} onPress={() => void clearFilters()} theme={theme}>
-            {(color) => <Icon name="X" size={14} color={color} />}
+            {(color) => <Icon name="X" size={sizes.icon} color={color} />}
           </HeaderButton>
         </View>
       ) : null}
