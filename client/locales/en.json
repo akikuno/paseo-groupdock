@@ -330,6 +330,11 @@
     "open": "Open",
     "parent": "Up one folder",
     "noFolders": "No folders here",
+    "newFolder": "New folder",
+    "newFolderName": "New folder name",
+    "addFolder": "Create folder",
+    "folderExists": "{{name}} already exists here.",
+    "folderNameInvalid": "{{name}} can't be used as a folder name.",
     "createIn": "Create workspace in {{name}}",
     "moveFailed": "The workspace was created, but its project could not join the group."
   }

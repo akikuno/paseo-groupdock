@@ -330,6 +330,11 @@
     "open": "Ouvrir",
     "parent": "Dossier parent",
     "noFolders": "Aucun dossier ici",
+    "newFolder": "Nouveau dossier",
+    "newFolderName": "Nom du nouveau dossier",
+    "addFolder": "Créer le dossier",
+    "folderExists": "{{name}} existe déjà ici.",
+    "folderNameInvalid": "{{name}} ne peut pas servir de nom de dossier.",
     "createIn": "Créer un espace de travail dans {{name}}",
     "moveFailed": "L’espace de travail a été créé, mais son projet n’a pas pu rejoindre le groupe."
   }

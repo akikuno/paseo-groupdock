@@ -26,7 +26,7 @@ Update with `paseo plugin update paseo-groupdock`.
 - **Framed groups.** A line and tint in the group's color run from its heading to its last row. Groups can hold one level of subgroups.
 - **Stars.** Point at a group, project, or workspace and press the star. It moves first at its own level: a starred project stays in its group, on top.
 - **One-click hiding.** Point at an item and press the crossed-out eye to hide it. The eye button in the header shows hidden items, dimmed; press the eye on one to bring it back. Search finds hidden items too.
-- **New workspaces inside a group.** Press **+** on a group heading, then pick one of its projects or another folder. If the folder's project is not in a group yet, it joins this one.
+- **New workspaces inside a group.** Press **+** on a group heading, then pick one of its projects or another folder. You can create a new folder there too. If the folder's project is not in a group yet, it joins this one.
 
 On touch screens, starring and hiding are in the **⋯** menu.
 

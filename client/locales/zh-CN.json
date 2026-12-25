@@ -330,6 +330,11 @@
     "open": "打开",
     "parent": "上一级文件夹",
     "noFolders": "此处没有文件夹",
+    "newFolder": "新建文件夹",
+    "newFolderName": "新文件夹名称",
+    "addFolder": "创建文件夹",
+    "folderExists": "此处已存在 {{name}}。",
+    "folderNameInvalid": "{{name}} 不能用作文件夹名称。",
     "createIn": "在 {{name}} 中创建工作区",
     "moveFailed": "工作区已创建，但其项目未能加入分组。"
   }

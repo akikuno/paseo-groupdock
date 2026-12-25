@@ -58,4 +58,4 @@ O GroupDock é uma visualização de barra lateral em que você cria grupos para
 - Grupos, ordem dos projetos, cores e ícones dos cabeçalhos, preferências de exibição e a ordem manual dos workspaces e dos fixados ficam salvos nas configurações do plugin no host Paseo e são compartilhados pelos dispositivos dele.
 - Filtros e o estado recolhido ficam salvos em cada dispositivo.
 - Não se comunica com nenhum serviço fora do Paseo. Os links de pull requests abrem no seu navegador.
-- Ao escolher uma pasta, lista os nomes das pastas do host. O workspace só é criado quando você confirma.
+- Ao escolher uma pasta, lista os nomes das pastas do host. Uma nova pasta só é criada ali quando você digita um nome e pressiona Criar pasta. O workspace só é criado quando você confirma.

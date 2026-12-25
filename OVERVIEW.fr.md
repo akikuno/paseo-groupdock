@@ -58,4 +58,4 @@ GroupDock est une vue de barre latérale où vous créez des groupes pour vos pr
 - Les groupes, l’ordre des projets, les couleurs et icônes des en-têtes, les préférences d’affichage et l’ordre manuel des espaces de travail et des épinglés sont enregistrés dans les paramètres du plugin sur l’hôte Paseo et partagés par ses appareils.
 - Les filtres et l’état replié sont enregistrés sur chaque appareil.
 - Ne contacte aucun service en dehors de Paseo. Les liens des pull requests s’ouvrent dans votre navigateur.
-- Lors du choix d’un dossier, affiche les noms des dossiers de l’hôte. L’espace de travail n’est créé qu’après confirmation.
+- Lors du choix d’un dossier, affiche les noms des dossiers de l’hôte. Un nouveau dossier n’y est créé que si vous saisissez un nom et appuyez sur Créer le dossier. L’espace de travail n’est créé qu’après confirmation.

@@ -3,7 +3,7 @@ import { type ProjectRef, usePaseo, useProject, useRpc } from "@getpaseo/plugin/
 import { Modal, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { listFoldersRpc } from "../shared/folders";
+import { createFolderRpc, listFoldersRpc } from "../shared/folders";
 import type { Group } from "../shared/groups";
 import { Button } from "./group-editor";
 import { useT } from "./i18n";
@@ -67,8 +67,11 @@ function FolderPicker({
   const t = useT();
   const paseo = usePaseo();
   const listFolders = useRpc(listFoldersRpc);
+  const createFolder = useRpc(createFolderRpc);
   const [current, setCurrent] = useState<Folders | null>(null);
   const [draft, setDraft] = useState("");
+  /** Name of the folder being added; null: the name field is closed. While open, no workspace can be created in its parent by mistake. */
+  const [newFolder, setNewFolder] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Only the latest request may change what is shown. */
@@ -86,6 +89,7 @@ function FolderPicker({
         if (id !== request.current) return;
         setCurrent(next);
         setDraft(next.path);
+        setNewFolder(null);
       } catch (failure) {
         if (id === request.current) setError(errorText(failure));
       }
@@ -99,6 +103,21 @@ function FolderPicker({
     void open(start, true);
   }, [open, start]);
 
+  const addFolder = async () => {
+    const name = newFolder?.trim();
+    if (busy || pendingPath || !current?.path || !name) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await createFolder({ parent: current.path, name });
+      if (result.status === "created") await open(result.path);
+      else setError(t(result.status === "exists" ? "groupAdd.folderExists" : "groupAdd.folderNameInvalid", { name }));
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
   const create = async () => {
     if (!current?.path) return;
     setBusy(true);
@@ -114,6 +133,19 @@ function FolderPicker({
   /** Typed but not opened yet: the button must not create in a folder other than the one in the field. */
   const pendingPath = draft.trim() !== (current?.path ?? "");
   const folderName = current?.path.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  const inputStyle = {
+    flex: 1,
+    minWidth: 0,
+    height: 32,
+    paddingVertical: 0,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface1,
+    color: theme.colors.foreground,
+    fontSize: 13,
+  };
 
   return (
     <View style={{ gap: 6 }}>
@@ -129,22 +161,42 @@ function FolderPicker({
           autoCapitalize="none"
           autoCorrect={false}
           editable={!busy}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: 32,
-            paddingVertical: 0,
-            paddingHorizontal: 8,
-            borderRadius: 6,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface1,
-            color: theme.colors.foreground,
-            fontSize: 13,
-          }}
+          style={inputStyle}
         />
         <Button label={t("groupAdd.open")} disabled={busy || !pendingPath} onPress={() => void open(draft)} theme={theme} />
       </View>
+      {newFolder !== null ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10 }}>
+          <TextInput
+            value={newFolder}
+            onChangeText={setNewFolder}
+            onSubmitEditing={() => void addFolder()}
+            accessibilityLabel={t("groupAdd.newFolderName")}
+            placeholder={t("groupAdd.newFolderName")}
+            placeholderTextColor={theme.colors.foregroundMuted}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!busy}
+            style={inputStyle}
+          />
+          <Button
+            label={t("groupAdd.addFolder")}
+            disabled={busy || pendingPath || !newFolder.trim()}
+            onPress={() => void addFolder()}
+            theme={theme}
+          />
+          <Button
+            label={t("common.cancel")}
+            disabled={busy}
+            onPress={() => {
+              setError(null);
+              setNewFolder(null);
+            }}
+            theme={theme}
+          />
+        </View>
+      ) : null}
       <ScrollView nestedScrollEnabled style={{ height: 220, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, marginHorizontal: 10 }}>
         {current && current.parent !== null ? (
           <MenuItem
@@ -152,6 +204,18 @@ function FolderPicker({
             icon="CornerLeftUp"
             disabled={busy}
             onPress={() => void open(current.parent)}
+            theme={theme}
+          />
+        ) : null}
+        {current?.path && newFolder === null ? (
+          <MenuItem
+            label={t("groupAdd.newFolder")}
+            icon="FolderPlus"
+            disabled={busy || pendingPath}
+            onPress={() => {
+              setError(null);
+              setNewFolder("");
+            }}
             theme={theme}
           />
         ) : null}
@@ -174,7 +238,7 @@ function FolderPicker({
         <Button
           label={folderName ? t("groupAdd.createIn", { name: folderName }) : t("common.create")}
           tone="primary"
-          disabled={busy || pendingPath || !current?.path}
+          disabled={busy || pendingPath || newFolder !== null || !current?.path}
           onPress={() => void create()}
           theme={theme}
         />

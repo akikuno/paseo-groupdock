@@ -330,6 +330,11 @@
     "open": "Abrir",
     "parent": "Pasta acima",
     "noFolders": "Nenhuma pasta aqui",
+    "newFolder": "Nova pasta",
+    "newFolderName": "Nome da nova pasta",
+    "addFolder": "Criar pasta",
+    "folderExists": "{{name}} já existe aqui.",
+    "folderNameInvalid": "{{name}} não pode ser usado como nome de pasta.",
     "createIn": "Criar workspace em {{name}}",
     "moveFailed": "O workspace foi criado, mas o projeto não pôde entrar no grupo."
   }

@@ -58,4 +58,4 @@ GroupDock is a sidebar view where you create groups for your projects, or group 
 - Groups, project order, heading colors and icons, display preferences, and manual workspace and Pinned order are saved in plugin settings on the Paseo host and shared by its devices.
 - Filters and collapsed state are saved on each device.
 - Contacts no service outside Paseo. Pull request links open in your browser.
-- When you pick a folder for a new workspace, lists the folder names on the host. It creates the workspace only when you confirm.
+- When you pick a folder for a new workspace, lists the folder names on the host. Creates a new folder there only when you name one and press Create folder. It creates the workspace only when you confirm.

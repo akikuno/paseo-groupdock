@@ -15,3 +15,14 @@ export const listFoldersRpc = defineRpc({
     folders: z.array(z.object({ name: z.string(), path: z.string() })),
   }),
 });
+
+/** Creates one folder directly inside `parent` on the daemon machine. Never touches an existing one. */
+export const createFolderRpc = defineRpc({
+  name: "folders.create",
+  input: z.object({ parent: z.string(), name: z.string() }),
+  output: z.discriminatedUnion("status", [
+    z.object({ status: z.literal("created"), path: z.string() }),
+    z.object({ status: z.literal("exists") }),
+    z.object({ status: z.literal("invalidName") }),
+  ]),
+});

@@ -330,6 +330,11 @@
     "open": "Abrir",
     "parent": "Carpeta superior",
     "noFolders": "No hay carpetas",
+    "newFolder": "Nueva carpeta",
+    "newFolderName": "Nombre de la carpeta nueva",
+    "addFolder": "Crear carpeta",
+    "folderExists": "{{name}} ya existe aquí.",
+    "folderNameInvalid": "{{name}} no se puede usar como nombre de carpeta.",
     "createIn": "Crear espacio de trabajo en {{name}}",
     "moveFailed": "Se creó el espacio de trabajo, pero su proyecto no se pudo añadir al grupo."
   }

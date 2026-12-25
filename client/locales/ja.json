@@ -330,6 +330,11 @@
     "open": "開く",
     "parent": "上のフォルダへ",
     "noFolders": "フォルダがありません",
+    "newFolder": "新しいフォルダを作成",
+    "newFolderName": "新しいフォルダの名前",
+    "addFolder": "フォルダを作成",
+    "folderExists": "「{{name}}」は既にあります。",
+    "folderNameInvalid": "「{{name}}」はフォルダ名に使えません。",
     "createIn": "「{{name}}」にワークスペースを作成",
     "moveFailed": "ワークスペースは作成しましたが、プロジェクトをグループに追加できませんでした。"
   }

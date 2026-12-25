@@ -330,6 +330,11 @@
     "open": "열기",
     "parent": "상위 폴더",
     "noFolders": "폴더가 없습니다",
+    "newFolder": "새 폴더",
+    "newFolderName": "새 폴더 이름",
+    "addFolder": "폴더 만들기",
+    "folderExists": "{{name}}: 이미 있는 이름입니다.",
+    "folderNameInvalid": "{{name}}: 폴더 이름으로 사용할 수 없습니다.",
     "createIn": "{{name}}에 워크스페이스 만들기",
     "moveFailed": "워크스페이스를 만들었지만 프로젝트를 그룹에 추가하지 못했습니다."
   }

@@ -58,4 +58,4 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 - Los grupos, el orden de los proyectos, los colores e iconos de los encabezados, las preferencias de vista y el orden manual de los espacios de trabajo y de los fijados se guardan en los ajustes del plugin en el host de Paseo y los comparten sus dispositivos.
 - Los filtros y el estado contraído se guardan en cada dispositivo.
 - No contacta con ningún servicio fuera de Paseo. Los enlaces de pull requests se abren en tu navegador.
-- Al elegir una carpeta, muestra los nombres de carpetas del host. Solo crea el espacio de trabajo cuando lo confirmas.
+- Al elegir una carpeta, muestra los nombres de carpetas del host. Crea una carpeta nueva allí solo si escribes un nombre y pulsas Crear carpeta. Solo crea el espacio de trabajo cuando lo confirmas.
