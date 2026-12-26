@@ -140,14 +140,18 @@ export const StatusIndicator = memo(function StatusIndicator({
   kind,
   theme,
   height,
+  zoom = 100,
 }: {
   indicator: WorkspaceIndicator;
   kind: PluginWorkspaceSnapshot["kind"];
   theme: PluginTheme;
   /** Slot height, so the mark centres on the title's first line. */
   height: number;
+  /** Percent the mark is drawn at. */
+  zoom?: number;
 }) {
   const t = useT();
+  const slot = Math.round((STATUS_SLOT_SIZE * zoom) / 100);
   let content;
   if (indicator === "running") {
     content = <StatusRing color={indicatorColor(theme, "running")} />;
@@ -175,7 +179,7 @@ export const StatusIndicator = memo(function StatusIndicator({
           style={{
             position: "absolute",
             right: 0,
-            bottom: (height - STATUS_SLOT_SIZE) / 2,
+            bottom: 0,
             width: OVERLAY_DOT_SIZE,
             height: OVERLAY_DOT_SIZE,
             borderRadius: OVERLAY_DOT_SIZE / 2,
@@ -190,9 +194,20 @@ export const StatusIndicator = memo(function StatusIndicator({
   return (
     <View
       accessibilityLabel={t("a11y.status", { status: statusLabel(t, indicator) })}
-      style={{ width: STATUS_SLOT_SIZE, height, flexShrink: 0, alignItems: "center", justifyContent: "center" }}
+      style={{ width: slot, height, flexShrink: 0, alignItems: "center", justifyContent: "center" }}
     >
-      {content}
+      <View
+        style={{
+          width: STATUS_SLOT_SIZE,
+          height: STATUS_SLOT_SIZE,
+          flexShrink: 0,
+          alignItems: "center",
+          justifyContent: "center",
+          transform: zoom === 100 ? undefined : [{ scale: zoom / 100 }],
+        }}
+      >
+        {content}
+      </View>
     </View>
   );
 });

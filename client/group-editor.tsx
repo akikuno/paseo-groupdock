@@ -11,7 +11,7 @@ import { LIST_INSET } from "../shared/display-settings";
 import { MarkButtons } from "./mark-buttons";
 import { UrgentDot } from "./urgent-status";
 import { useT } from "./i18n";
-import { useSizes } from "./touch";
+import { useListSizes, useSizes } from "./touch";
 
 /**
  * Display colors for named group colors, matching the Tailwind-named palette Paseo uses for labels.
@@ -521,8 +521,9 @@ export function HeadingMark({
   fontSize: number;
 }) {
   const color = groupColorValue(appearance.color, theme);
+  const dot = useListSizes().z(8);
   if (appearance.icon) return <GroupIconView icon={appearance.icon} color={color} size={fontSize + 1} />;
-  if (appearance.color) return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
+  if (appearance.color) return <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: color }} />;
   return null;
 }
 
@@ -578,7 +579,8 @@ export function GroupHeader({
   const [buttonHovered, setButtonHovered] = useState(false);
   const [addHovered, setAddHovered] = useState(false);
   const [marksHovered, setMarksHovered] = useState(false);
-  const sizes = useSizes();
+  const sizes = useListSizes();
+  const { z } = sizes;
   const color = groupColorValue(group.color, theme);
   const showActions = SHOW_ACTIONS_ALWAYS || hovered || buttonHovered;
   return (
@@ -593,18 +595,18 @@ export function GroupHeader({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
-        paddingLeft: LIST_INSET,
-        paddingRight: 8,
-        paddingTop: band ? 7 : tight ? 4 : 16,
-        paddingBottom: band ? 7 : 4,
+        gap: z(6),
+        paddingLeft: z(LIST_INSET),
+        paddingRight: z(8),
+        paddingTop: z(band ? 7 : tight ? 4 : 16),
+        paddingBottom: z(band ? 7 : 4),
       }}
     >
       <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} color={theme.colors.foregroundMuted} size={fontSize} />
       {group.icon ? (
         <GroupIconView icon={group.icon} color={color} size={fontSize + 1} />
       ) : group.color ? (
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+        <View style={{ width: z(8), height: z(8), borderRadius: z(4), backgroundColor: color }} />
       ) : null}
       <Text
         numberOfLines={1}
@@ -641,7 +643,7 @@ export function GroupHeader({
           width: sizes.buttonWidth,
           height: sizes.buttonHeight,
           marginVertical: sizes.buttonInset,
-          marginHorizontal: 2 - 6,
+          marginHorizontal: 2 - z(6),
           borderRadius: 6,
           alignItems: "center",
           justifyContent: "center",

@@ -123,11 +123,28 @@ const INDENT_METRICS: Record<Indentation, number> = { small: 4, medium: 10, larg
 /** Version 1 indentation values, mapped to the renamed option with the same spacing. */
 const V1_INDENTATIONS: Record<string, Indentation> = { none: "small", small: "medium", default: "large" };
 
-export function densityMetrics(settings: DisplaySettings, touch: boolean): DensityMetrics {
+/** Zoom of the list on this device, in percent. */
+export const ZOOM_MIN = 50;
+export const ZOOM_MAX = 200;
+export const ZOOM_DEFAULT = 100;
+
+/** Text keeps a tenth of a pixel, so that every percent of zoom counts. */
+export const zoomText = (size: number, zoom: number) => Math.round((size * zoom) / 10) / 10;
+/** Boxes stay on whole pixels, so lines and edges stay sharp. */
+export const zoomBox = (size: number, zoom: number) => Math.round((size * zoom) / 100);
+
+export function densityMetrics(settings: DisplaySettings, touch: boolean, zoom = ZOOM_DEFAULT): DensityMetrics {
+  const text = (touch ? TOUCH_TEXT_METRICS : TEXT_METRICS)[settings.textSize];
+  const row = (touch ? TOUCH_ROW_METRICS : ROW_METRICS)[settings.rowHeight];
   return {
-    ...(touch ? TOUCH_TEXT_METRICS : TEXT_METRICS)[settings.textSize],
-    ...(touch ? TOUCH_ROW_METRICS : ROW_METRICS)[settings.rowHeight],
-    rowIndent: LIST_INSET + INDENT_METRICS[settings.indentation],
+    primaryFontSize: zoomText(text.primaryFontSize, zoom),
+    primaryLineHeight: zoomBox(text.primaryLineHeight, zoom),
+    secondaryFontSize: zoomText(text.secondaryFontSize, zoom),
+    secondaryLineHeight: zoomBox(text.secondaryLineHeight, zoom),
+    rowMinHeight: zoomBox(row.rowMinHeight, zoom),
+    rowPaddingVertical: zoomBox(row.rowPaddingVertical, zoom),
+    lineGap: zoomBox(row.lineGap, zoom),
+    rowIndent: zoomBox(LIST_INSET + INDENT_METRICS[settings.indentation], zoom),
     indentScale: INDENT_METRICS[settings.indentation] / INDENT_METRICS.large,
   };
 }
@@ -194,7 +211,7 @@ export const displaySettings = defineSettings({
 
 /**
  * Device-scoped document under the same id, where display preferences were stored before they moved to
- * the host. It now holds the host, project, and label filters (empty lists mean "all"); its older display
+ * the host. It now holds the zoom and the host, project, and label filters (empty lists mean "all"); its older display
  * fields are kept (loose object) so they can be copied to the host once (see `useCopyDeviceToHost`).
  */
 export const deviceDisplaySettings = defineSettings({
@@ -203,6 +220,8 @@ export const deviceDisplaySettings = defineSettings({
   version: 1,
   schema: z.looseObject({
     filters: filtersSchema,
+    /** Zoom of the list in percent: a phone and a PC each keep their own. */
+    zoom: z.number().int().min(ZOOM_MIN).max(ZOOM_MAX).default(ZOOM_DEFAULT).catch(ZOOM_DEFAULT),
   }),
 });
 

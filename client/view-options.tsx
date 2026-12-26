@@ -19,12 +19,14 @@ import {
   HOST_COLORS,
   ROW_FIELDS,
 } from "../shared/display-settings";
+import { ZOOM_MAX, ZOOM_MIN } from "../shared/display-settings";
 import { useHosts } from "@getpaseo/plugin/client";
 import { type FilterKind, type Filters, UNLABELLED_KEY, hasActiveFilters } from "../shared/filters";
 import { useDisplaySettings } from "./display-settings";
 import { hostColorValue } from "./group-editor";
 import { type MessageKey, type Translate, useT } from "./i18n";
-import { useSizes } from "./touch";
+import { useSaveOrTell } from "./marks";
+import { useListSizes, useSizes } from "./touch";
 import { useEscapeKey } from "./web";
 
 const FIELD_LABELS: Record<RowField, MessageKey> = {
@@ -373,6 +375,122 @@ function NumberRow({
   );
 }
 
+/** Step of the − and + buttons, in percent; the field takes any whole number. */
+const ZOOM_STEP = 10;
+/** Wait after a press before saving, so a run of presses is one save. */
+const ZOOM_SAVE_MS = 150;
+
+/** This device's zoom: − and + move to the next ten, and the field between them takes any percent. */
+function ZoomRow({
+  value,
+  onChange,
+  disabled,
+  theme,
+}: {
+  value: number;
+  onChange(value: number): Promise<boolean>;
+  disabled: boolean;
+  theme: PluginTheme;
+}) {
+  const t = useT();
+  const sizes = useSizes();
+  const saveOrTell = useSaveOrTell();
+  /** Chosen but not saved yet. */
+  const [wanted, setWanted] = useState<number | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const live = useRef({ onChange, saveOrTell, wanted });
+  live.current = { onChange, saveOrTell, wanted };
+  const shown = wanted ?? value;
+  useEffect(() => {
+    if (wanted === null) return;
+    const timer = setTimeout(() => {
+      void live.current.saveOrTell(live.current.onChange(wanted)).then(() =>
+        setWanted((current) => (current === wanted ? null : current)),
+      );
+    }, ZOOM_SAVE_MS);
+    return () => clearTimeout(timer);
+  }, [wanted]);
+  // Preferences closed right after a press: save now.
+  useEffect(
+    () => () => {
+      if (live.current.wanted !== null) void live.current.saveOrTell(live.current.onChange(live.current.wanted));
+    },
+    [],
+  );
+  const choose = (next: number) => setWanted(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)));
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    const parsed = Number.parseInt(draft, 10);
+    if (Number.isFinite(parsed) && parsed !== shown) choose(parsed);
+  };
+  const height = sizes.touch ? 44 : 28;
+  const step = (icon: string, label: string, next: number, off: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: disabled || off }}
+      disabled={disabled || off}
+      onPress={() => {
+        setDraft(null);
+        choose(next);
+      }}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+        width: height,
+        height,
+        borderRadius: 6,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        backgroundColor: pressed || hovered ? theme.colors.surface2 : theme.colors.surface1,
+        opacity: disabled || off ? 0.5 : 1,
+      })}
+    >
+      <Icon name={icon} size={sizes.icon} color={theme.colors.foreground} />
+    </Pressable>
+  );
+  return (
+    <OptionRow label={t("options.zoom")} theme={theme}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {step("Minus", t("options.zoomOut"), (Math.ceil(shown / ZOOM_STEP) - 1) * ZOOM_STEP, shown <= ZOOM_MIN)}
+        <TextInput
+          value={draft ?? String(shown)}
+          onFocus={() => setDraft(String(shown))}
+          onChangeText={(text) => setDraft(text.replace(/\D/g, "").slice(0, 3))}
+          onBlur={commit}
+          onSubmitEditing={commit}
+          onKeyPress={(event) => {
+            if (event.nativeEvent.key === "Escape") setDraft(null);
+          }}
+          keyboardType="number-pad"
+          selectTextOnFocus
+          accessibilityLabel={t("options.zoom")}
+          editable={!disabled}
+          style={{
+            width: 56,
+            height,
+            paddingVertical: 0,
+            paddingHorizontal: 8,
+            textAlign: "right",
+            borderRadius: 6,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface1,
+            color: theme.colors.foreground,
+            fontSize: sizes.text,
+            opacity: disabled ? 0.5 : 1,
+            outlineWidth: 0,
+            outlineStyle: "none" as "solid",
+          }}
+        />
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: sizes.text }}>%</Text>
+        {step("Plus", t("options.zoomIn"), (Math.floor(shown / ZOOM_STEP) + 1) * ZOOM_STEP, shown >= ZOOM_MAX)}
+      </View>
+    </OptionRow>
+  );
+}
+
 const HOST_SWATCH = 14;
 /** Swatch plus its selection ring. */
 const HOST_SWATCH_RING = HOST_SWATCH + 6;
@@ -708,7 +826,7 @@ function HeaderButton({
   const [focused, setFocused] = useState(false);
   /** Set once the pointer or keyboard focus has rested on the button: the tooltip waits, the fill does not. */
   const [tipShown, setTipShown] = useState(false);
-  const sizes = useSizes();
+  const sizes = useListSizes();
   const resting = hovered || focused;
   useEffect(() => {
     if (!resting) {
@@ -812,12 +930,12 @@ export function ViewOptionsHeader({
   onShowHiddenChange(value: boolean): void;
 }) {
   const t = useT();
-  const sizes = useSizes();
+  const sizes = useListSizes();
   const [expandedFilter, setExpandedFilter] = useState<FilterKind | null>(null);
   const toggleExpanded = (kind: FilterKind) => setExpandedFilter((current) => (current === kind ? null : kind));
   const [hostColorsExpanded, setHostColorsExpanded] = useState(false);
   const [open, setOpen] = useState(false);
-  const { state, filters: storedFilters, setFieldPlacement, setOption, setHostColor, setOrder, toggleFilter, clearFilters } = useDisplaySettings();
+  const { state, filters: storedFilters, setFieldPlacement, setOption, setHostColor, setOrder, toggleFilter, clearFilters, zoom, setZoom } = useDisplaySettings();
   const hosts = useHosts();
   const disabled = state.status !== "ready";
   const manualOrder = settings.grouping === "project" && settings.manualOrder;
@@ -845,8 +963,8 @@ export function ViewOptionsHeader({
           alignItems: "center",
           // Space between the search box and the header buttons.
           gap: sizes.touch ? 6 : 12,
-          paddingLeft: 8,
-          paddingRight: 8 + rightInset,
+          paddingLeft: sizes.z(8),
+          paddingRight: sizes.z(8) + rightInset,
           paddingVertical: 6,
           borderBottomWidth: 1,
           borderBottomColor: theme.colors.border,
@@ -902,8 +1020,8 @@ export function ViewOptionsHeader({
             // Icon and text line up with the search icon and placeholder (header padding 8 + box border 1 + box padding 8);
             // the vertical padding matches the header row's height.
             gap: 6,
-            paddingLeft: 17,
-            paddingRight: 8 + rightInset,
+            paddingLeft: sizes.z(17),
+            paddingRight: sizes.z(8) + rightInset,
             paddingVertical: 6,
             borderBottomWidth: 1,
             borderBottomColor: theme.colors.border,
@@ -1267,6 +1385,7 @@ export function ViewOptionsHeader({
           <View>
             <SectionTitle title={t("options.density")} theme={theme} />
             <View style={{ paddingLeft: SECTION_INDENT }}>
+              <ZoomRow value={zoom} onChange={setZoom} disabled={disabled} theme={theme} />
               <OptionRow label={t("options.textSize")} theme={theme}>
                 <Segmented
                   label={t("options.textSize")}

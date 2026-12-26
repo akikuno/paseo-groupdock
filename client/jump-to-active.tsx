@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, type ScrollView, Text, View } from "react-native";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 
 /** Where a tracked row is relative to the viewport; null while it is in view or not measured. */
 export type Offscreen = "above" | "below" | null;
@@ -126,7 +126,7 @@ function JumpPill({
   fontSize: number;
   lineHeight: number;
 }) {
-  const { touch } = useSizes();
+  const { touch, z } = useListSizes();
   const [hovered, setHovered] = useState(false);
   const color = hovered ? theme.colors.foreground : theme.colors.foregroundMuted;
   return (
@@ -139,9 +139,9 @@ function JumpPill({
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
-        minHeight: touch ? 40 : undefined,
-        paddingHorizontal: touch ? 16 : 10,
+        gap: z(6),
+        minHeight: touch ? z(40) : undefined,
+        paddingHorizontal: z(touch ? 16 : 10),
         paddingVertical: 4,
         borderRadius: 999,
         borderWidth: 1,
@@ -171,7 +171,7 @@ export function JumpPills({
   fontSize: number;
   lineHeight: number;
 }) {
-  const { touch } = useSizes();
+  const { touch } = useListSizes();
   if (actions.length === 0) return null;
   return (
     <View

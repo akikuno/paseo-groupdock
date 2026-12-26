@@ -100,7 +100,7 @@ export function MenuItem({
     >
       {icon ? (
         <View style={{ width: sizes.icon + 4, alignItems: "center" }}>
-          <MarkIcon icon={icon} color={iconColor ?? (danger ? color : theme.colors.foregroundMuted)} />
+          <MarkIcon icon={icon} color={iconColor ?? (danger ? color : theme.colors.foregroundMuted)} size={sizes.icon} />
         </View>
       ) : null}
       <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color, fontSize: sizes.text, lineHeight: sizes.textLine }}>

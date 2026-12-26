@@ -1,10 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Text, View } from "react-native";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 
 /** A count centered in a heading-button-wide column (headings without a + button), under the new group button. */
 export function CountColumn({ count, theme, marginRight }: { count: number; theme: PluginTheme; marginRight?: number }) {
-  const { buttonWidth } = useSizes();
+  const { buttonWidth } = useListSizes();
   return (
     <View style={{ minWidth: buttonWidth, marginRight, alignItems: "center" }}>
       <CountChip count={count} theme={theme} />
@@ -27,13 +27,13 @@ export function CountChip({
   marginRight?: number;
   color?: string;
 }) {
-  const { chip, chipFont } = useSizes();
+  const { chip, chipFont, z } = useListSizes();
   return (
     <View
       style={{
         minWidth: chip,
         height: chip,
-        paddingHorizontal: 4,
+        paddingHorizontal: z(4),
         marginRight,
         borderRadius: 4,
         alignItems: "center",

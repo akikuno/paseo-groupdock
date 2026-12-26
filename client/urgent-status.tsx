@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { useT } from "./i18n";
 import { indicatorColor, statusLabel } from "./status-indicator";
+import { useListSizes } from "./touch";
 
 /** Paseo's workspace status priority: lower is more urgent. */
 const URGENCY: Record<WorkspaceIndicator, number> = {
@@ -50,11 +51,12 @@ export function mostUrgent(
 /** Status dot shown on a collapsed heading. */
 export function UrgentDot({ indicator, theme }: { indicator: WorkspaceIndicator | null; theme: PluginTheme }) {
   const t = useT();
+  const dot = useListSizes().z(6);
   if (!indicator) return null;
   return (
     <View
       accessibilityLabel={t("a11y.status", { status: statusLabel(t, indicator) })}
-      style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: indicatorColor(theme, indicator) }}
+      style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: indicatorColor(theme, indicator) }}
     />
   );
 }

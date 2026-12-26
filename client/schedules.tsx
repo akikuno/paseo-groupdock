@@ -9,7 +9,7 @@ import { type Schedule, type ScheduleState, closestRoot, scheduleState, schedule
 import { type Translate, useT } from "./i18n";
 import { useMinuteNow } from "./snapshot-fields";
 import { StatusIndicator } from "./status-indicator";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 
 const POLL_MS = 30_000;
 /** With no schedules, or while they cannot be read. */
@@ -202,9 +202,9 @@ export function ScheduleRows({
 }) {
   const t = useT();
   const now = useMinuteNow();
-  const { touch } = useSizes();
-  const padding = touch ? PADDING.touch : PADDING.pointer;
-  const height = touch ? 44 : metrics.secondaryLineHeight + 6;
+  const { touch, zoom, z } = useListSizes();
+  const padding = z(touch ? PADDING.touch : PADDING.pointer);
+  const height = touch ? z(44) : metrics.secondaryLineHeight + z(6);
   return (
     <>
       {items.map((item) => {
@@ -215,24 +215,24 @@ export function ScheduleRows({
         const layout = {
           flexDirection: "row" as const,
           alignItems: "center" as const,
-          gap: 8,
+          gap: z(8),
           minHeight: height,
           paddingVertical: padding,
           paddingLeft: metrics.rowIndent,
-          paddingRight: 12,
+          paddingRight: z(12),
         };
         const textStyle = { fontSize: metrics.secondaryFontSize, lineHeight: metrics.secondaryLineHeight };
         const content = (
           <>
             {state === "running" ? (
-              <StatusIndicator indicator="running" kind="local_checkout" theme={theme} height={height - 2 * padding} />
+              <StatusIndicator indicator="running" kind="local_checkout" theme={theme} height={height - 2 * padding} zoom={zoom} />
             ) : (
-              <View style={{ width: 16, alignItems: "center" }}>
+              <View style={{ width: z(16), alignItems: "center" }}>
                 <Icon name={ICONS[state]} color={color} size={metrics.secondaryFontSize} />
               </View>
             )}
             {/* Wraps instead of cutting text off: the state moves under the name where the sidebar is narrow. */}
-            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", columnGap: z(8) }}>
               {/* Several schedules in one project need their names to tell them apart. */}
               {items.length > 1 ? (
                 <Text

@@ -5,15 +5,14 @@ import { Pressable, Text, View } from "react-native";
 import type { MarkKind } from "../shared/marks";
 import { useT } from "./i18n";
 import { MarksContext, useMarks } from "./marks";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 import { CAN_HOVER } from "./web";
 import { MenuItem } from "./workspace-actions";
 
 /** Star color, on every theme. */
 const STAR_COLOR = "#eab308";
 
-export function MarkIcon({ icon, color }: { icon: string; color: string }) {
-  const { icon: size } = useSizes();
+export function MarkIcon({ icon, color, size }: { icon: string; color: string; size: number }) {
   if (icon === "★" || icon === "📌") {
     return <Text accessible={false} style={{ fontSize: size + 2, lineHeight: size + 6, color }}>{icon}</Text>;
   }
@@ -35,7 +34,7 @@ function MarkButton({
   onHoverChange(hovered: boolean): void;
   theme: PluginTheme;
 }) {
-  const { mark } = useSizes();
+  const { mark, icon: iconSize } = useListSizes();
   const [hovered, setHovered] = useState(false);
   return (
     <Pressable
@@ -59,7 +58,7 @@ function MarkButton({
         backgroundColor: pressed || hovered ? theme.colors.border : "transparent",
       })}
     >
-      <MarkIcon icon={icon} color={color ?? (hovered ? theme.colors.foreground : theme.colors.foregroundMuted)} />
+      <MarkIcon icon={icon} color={color ?? (hovered ? theme.colors.foreground : theme.colors.foregroundMuted)} size={Math.min(iconSize, mark - 6)} />
     </Pressable>
   );
 }
@@ -90,7 +89,7 @@ export function MarkButtons({
 }) {
   const t = useT();
   const { has, toggle } = useContext(MarksContext);
-  const { mark, markInset } = useSizes();
+  const { mark, markInset } = useListSizes();
   const starred = has("starred", kind, id);
   const hidden = has("hidden", kind, id);
   if (!visible && !pin?.pinned && !starred && !hidden) return null;

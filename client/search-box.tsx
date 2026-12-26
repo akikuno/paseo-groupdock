@@ -3,7 +3,7 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useT } from "./i18n";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 
 /** Search field in the view header: search icon, query input, and a Clear button while a query is typed. Fills the free width. */
 export function SearchBox({
@@ -16,7 +16,7 @@ export function SearchBox({
   theme: PluginSidebarViewProps["theme"];
 }) {
   const t = useT();
-  const sizes = useSizes();
+  const sizes = useListSizes();
   const [clearHovered, setClearHovered] = useState(false);
   return (
     <View
@@ -25,9 +25,9 @@ export function SearchBox({
         minWidth: 0,
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
+        gap: sizes.z(6),
         height: sizes.tool,
-        paddingLeft: 8,
+        paddingLeft: sizes.z(8),
         paddingRight: 2,
         borderRadius: 6,
         borderWidth: 1,
@@ -35,7 +35,7 @@ export function SearchBox({
         backgroundColor: theme.colors.surface1,
       }}
     >
-      <Icon name="Search" color={theme.colors.foregroundMuted} size={sizes.icon} />
+      <Icon name="Search" color={theme.colors.foregroundMuted} size={Math.min(sizes.icon, sizes.toolIcon)} />
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -81,7 +81,7 @@ export function SearchBox({
             backgroundColor: pressed || clearHovered ? theme.colors.surface2 : "transparent",
           })}
         >
-          <Icon name="X" color={clearHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={sizes.icon} />
+          <Icon name="X" color={clearHovered ? theme.colors.foreground : theme.colors.foregroundMuted} size={Math.min(sizes.icon, sizes.toolIcon)} />
         </Pressable>
         ) : null}
     </View>

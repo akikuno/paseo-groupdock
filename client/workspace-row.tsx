@@ -7,7 +7,7 @@ import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native
 import { type DensityMetrics, type DisplaySettings, LIST_INSET, ROW_FIELDS, type RowField, densityMetrics, fieldsOnLine } from "../shared/display-settings";
 import { CountChip } from "./count-chip";
 import { useT } from "./i18n";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 import { useLabelFieldValues } from "./label-fields";
 import { MarkButtons } from "./mark-buttons";
 import { MarksContext } from "./marks";
@@ -81,6 +81,7 @@ function FieldLine({
   theme: PluginTheme;
   metrics: DensityMetrics;
 }) {
+  const { z } = useListSizes();
   const present = fields.filter((field) => values[field] != null && values[field] !== false && values[field] !== "");
   if (present.length === 0) return null;
   const text = {
@@ -89,7 +90,7 @@ function FieldLine({
     lineHeight: metrics.secondaryLineHeight,
   };
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", overflow: "hidden", paddingLeft: STATUS_SLOT_SIZE + DOT_GAP }}>
+    <View style={{ flexDirection: "row", alignItems: "center", overflow: "hidden", paddingLeft: z(STATUS_SLOT_SIZE) + z(DOT_GAP) }}>
       {present.map((field, index) => {
         const value = values[field];
         const shrink = index === present.length - 1 ? 1 : 0;
@@ -179,8 +180,8 @@ export const WorkspaceRow = memo(function WorkspaceRow({
     archiving: item.archivingAt !== null,
   }));
   const snapshot = workspace;
-  const sizes = useSizes();
-  const metrics = useMemo(() => densityMetrics(settings, sizes.touch), [settings, sizes.touch]);
+  const sizes = useListSizes();
+  const metrics = useMemo(() => densityMetrics(settings, sizes.touch, sizes.zoom), [settings, sizes.touch, sizes.zoom]);
   const fieldFont = useMemo(
     () => ({ fontSize: metrics.secondaryFontSize, lineHeight: metrics.secondaryLineHeight }),
     [metrics],
@@ -224,7 +225,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
   };
   // While the host archives the workspace: spinner for the dot, "Archiving…" for the last activity (no running agents chip), dimmed and inert.
   const archiving = workspace.archiving;
-  const paddingLeft = indent ?? (pinned ? LIST_INSET + 4 : metrics.rowIndent);
+  const paddingLeft = indent ?? (pinned ? sizes.z(LIST_INSET + 4) : metrics.rowIndent);
   const menuButton = (
     <Pressable
       accessibilityRole="button"
@@ -239,9 +240,9 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         width: sizes.buttonWidth,
         ...(sizes.touch
           ? // Over the space line 1 keeps for it: as high as a one-line row, and never past the row's edges.
-            { position: "absolute" as const, top: 0, right: PADDING - 4, height: metrics.rowMinHeight }
+            { position: "absolute" as const, top: 0, right: sizes.z(PADDING) - sizes.z(4), height: metrics.rowMinHeight }
           : // Reaches over the row's padding instead of making the row taller.
-            { height: sizes.buttonHeight, marginRight: -4, marginVertical: -5 }),
+            { height: sizes.buttonHeight, marginRight: -sizes.z(4), marginVertical: sizes.z(-5) }),
         borderRadius: 6,
         alignItems: "center",
         justifyContent: "center",
@@ -276,7 +277,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
       style={({ pressed }) => ({
         minHeight: metrics.rowMinHeight,
         paddingVertical: metrics.rowPaddingVertical,
-        paddingRight: PADDING,
+        paddingRight: sizes.z(PADDING),
         paddingLeft,
         justifyContent: "center",
         gap: metrics.lineGap,
@@ -284,14 +285,14 @@ export const WorkspaceRow = memo(function WorkspaceRow({
         opacity: archiving ? 0.6 : markedHidden ? 0.5 : 1,
       })}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: DOT_GAP }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: sizes.z(DOT_GAP) }}>
         {archiving ? (
-          <View style={{ width: STATUS_SLOT_SIZE, height: metrics.primaryLineHeight, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: sizes.z(STATUS_SLOT_SIZE), height: metrics.primaryLineHeight, alignItems: "center", justifyContent: "center" }}>
             {/* The smallest native spinner is 20pt; scale it to the status slot. */}
             <ActivityIndicator size="small" color={theme.colors.foregroundMuted} style={{ transform: [{ scale: 0.6 }] }} />
           </View>
         ) : (
-          <StatusIndicator indicator={workspace.indicator} kind={workspace.kind} theme={theme} height={metrics.primaryLineHeight} />
+          <StatusIndicator indicator={workspace.indicator} kind={workspace.kind} theme={theme} height={metrics.primaryLineHeight} zoom={sizes.zoom} />
         )}
         <Text
           numberOfLines={1}
@@ -351,7 +352,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
             theme={theme}
           />
         )}
-        {sizes.touch ? <View style={{ width: sizes.buttonWidth, marginRight: -4 }} /> : menuButton}
+        {sizes.touch ? <View style={{ width: sizes.buttonWidth, marginRight: -sizes.z(4) }} /> : menuButton}
       </View>
       <FieldLine fields={pinned ? pinnedLine2(settings) : fieldsOnLine(settings, "line2")} values={values} theme={theme} metrics={metrics} />
       <FieldLine fields={fieldsOnLine(settings, "line3")} values={values} theme={theme} metrics={metrics} />
@@ -371,7 +372,7 @@ export const WorkspaceRow = memo(function WorkspaceRow({
           activeAgentKey={activeAgentKey}
           theme={theme}
           metrics={metrics}
-          inset={paddingLeft + STATUS_SLOT_SIZE + DOT_GAP}
+          inset={paddingLeft + sizes.z(STATUS_SLOT_SIZE) + sizes.z(DOT_GAP)}
         />
       ) : null}
     </View>

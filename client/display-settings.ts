@@ -8,6 +8,7 @@ import {
   type SortOrder,
   deviceDisplaySettings,
   displaySettings,
+  ZOOM_DEFAULT,
 } from "../shared/display-settings";
 import { type FilterKind, type Filters, filtersSchema, toggleEntry } from "../shared/filters";
 import { useCopyDeviceToHost } from "./copy-to-host";
@@ -16,13 +17,21 @@ const NO_FILTERS: Filters = filtersSchema.parse(undefined);
 
 /**
  * Host-scoped display settings (shared across devices) plus setters for a field's placement and the view
- * options, and the device-scoped filters with their setters.
+ * options, and the device-scoped filters and zoom with their setters.
  */
 export function useDisplaySettings() {
   const state = useSettings(displaySettings);
   const device = useSettings(deviceDisplaySettings);
   useCopyDeviceToHost(displaySettings, state, device);
   const filters = device.status === "ready" ? device.values.filters : NO_FILTERS;
+  const zoom = device.status === "ready" ? device.values.zoom : ZOOM_DEFAULT;
+  const setZoom = useCallback(
+    (value: number): Promise<boolean> => {
+      if (device.status !== "ready") return Promise.resolve(false);
+      return device.save({ ...device.values, zoom: value }, device.revision);
+    },
+    [device],
+  );
   const update = useCallback(
     (patch: (values: DisplaySettings) => DisplaySettings): Promise<boolean> => {
       if (state.status !== "ready") return Promise.resolve(false);
@@ -75,5 +84,5 @@ export function useDisplaySettings() {
         : update((values) => ({ ...values, manualOrder: false, sort: value })),
     [update],
   );
-  return { state, filters, setFieldPlacement, setOption, setHostColor, setOrder, toggleFilter, clearFilters };
+  return { state, filters, zoom, setZoom, setFieldPlacement, setOption, setHostColor, setOrder, toggleFilter, clearFilters };
 }

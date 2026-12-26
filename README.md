@@ -31,7 +31,7 @@ Update with `paseo plugin update paseo-groupdock`.
 - **New workspaces inside a group.** Press **+** on a group heading, then pick one of its projects or another folder. You can create a new folder there too. If the folder's project is not in a group yet, it joins this one.
 - **Schedules at a glance.** Under a project's name, see when its schedules and heartbeats run next, whether one is paused or late, and whether a schedule is running or failed. Waiting for the next run no longer looks like being stuck.
 
-On touch screens, starring and hiding are in the **⋯** menu. On phones and in narrow windows, text, rows, and buttons are larger; the text size and row height options apply there too.
+On touch screens, starring and hiding are in the **⋯** menu. On phones and in narrow windows, text, rows, and buttons are larger; the text size and row height options apply there too. **Zoom on this device** in Display preferences scales the list from 50% to 200%, separately on each device.
 
 | Hidden items shown | New workspace in a group |
 | --- | --- |

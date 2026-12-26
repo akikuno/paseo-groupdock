@@ -1,4 +1,5 @@
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { ZOOM_DEFAULT, zoomBox, zoomText } from "../shared/display-settings";
 
 /** Control sizes that differ between a wide window (mouse) and a phone or narrow window (finger). */
 export interface ControlSizes {
@@ -64,27 +65,70 @@ const TOUCH: ControlSizes = {
   preferenceRow: 44,
 };
 
+/** Sizes of the list and the view header: the control sizes at this device's zoom. Dialogs keep the plain ones. */
+export interface ListSizes extends ControlSizes {
+  /** Percent, for `densityMetrics` and text. */
+  readonly zoom: number;
+  /** A padding, gap, or box size at the zoom. */
+  z(size: number): number;
+}
+
+/** The view header and a row's buttons share one line, so they stop growing before they push the rest out. */
+const LINE_ZOOM_MAX = 130;
+
+function listSizes(compact: boolean, zoom: number): ListSizes {
+  const base = compact ? TOUCH : POINTER;
+  const line = Math.min(zoom, LINE_ZOOM_MAX);
+  const z = (size: number) => zoomBox(size, zoom);
+  return {
+    ...base,
+    zoom,
+    z,
+    buttonWidth: zoomBox(base.buttonWidth, line),
+    buttonHeight: z(base.buttonHeight),
+    buttonInset: z(base.buttonInset),
+    icon: z(base.icon),
+    tool: zoomBox(base.tool, line),
+    toolIcon: zoomBox(base.toolIcon, line),
+    mark: zoomBox(base.mark, line),
+    markInset: zoomBox(base.markInset, line),
+    chip: z(base.chip),
+    chipFont: zoomText(base.chipFont, zoom),
+    text: zoomText(base.text, line),
+    textLine: zoomBox(base.textLine, line),
+  };
+}
+
 // A store, not a React context: native sheets can render dialog content outside the view's tree.
-let compactLayout = false;
+let current = listSizes(false, ZOOM_DEFAULT);
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
-const getCompact = () => compactLayout;
+const getCompact = () => current.touch;
+const getSizes = () => current;
 
 /**
- * Reports the view's layout to every `useSizes`, and returns the view's own sizes. Set while rendering, so
- * the components below are right from their first render; mounted ones elsewhere are told after the commit.
+ * Reports the view's layout and zoom to every `useSizes` and `useListSizes`, and returns the view's own sizes.
+ * Set while rendering, so the components below are right from their first render; mounted ones elsewhere are
+ * told after the commit.
  */
-export function useReportCompact(compact: boolean): ControlSizes {
-  compactLayout = compact;
+export function useReportLayout(compact: boolean, zoom: number): ListSizes {
+  const sizes = useMemo(() => listSizes(compact, zoom), [compact, zoom]);
+  current = sizes;
   useLayoutEffect(() => {
     for (const listener of listeners) listener();
-  }, [compact]);
-  return compact ? TOUCH : POINTER;
+  }, [sizes]);
+  return sizes;
 }
 
+/** Sizes for dialogs: they follow the layout, not the zoom. */
 export function useSizes(): ControlSizes {
   return useSyncExternalStore(subscribe, getCompact, getCompact) ? TOUCH : POINTER;
+}
+
+/** Sizes for the list and the view header. */
+export function useListSizes(): ListSizes {
+  return useSyncExternalStore(subscribe, getSizes, getSizes);
 }

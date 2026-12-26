@@ -54,7 +54,7 @@ import { BulkArchiveModal } from "./bulk-archive";
 import { applyStoredOrder, moveKey } from "../shared/pinned-order";
 import { usePinnedOrder } from "./pinned-order";
 import { useWorkspaceOrder } from "./workspace-order";
-import { useReportCompact, useSizes } from "./touch";
+import { useListSizes, useReportLayout } from "./touch";
 import { UrgentDot, mostUrgent, useWorkspaceIndicators } from "./urgent-status";
 import { indicatorColor } from "./status-indicator";
 import { type FilterOptions, ViewOptionsHeader } from "./view-options";
@@ -198,7 +198,8 @@ function HeadingButton({
   onHoverChange(hovered: boolean): void;
   theme: PluginSidebarViewProps["theme"];
 }) {
-  const sizes = useSizes();
+  const sizes = useListSizes();
+  const { z } = sizes;
   const [hovered, setHovered] = useState(false);
   return (
     <Pressable
@@ -304,7 +305,8 @@ function ProjectHeader({
   const [hovered, setHovered] = useState(false);
   const [buttonHovered, setButtonHovered] = useState(false);
   const showActions = SHOW_ACTIONS_ALWAYS || hovered || buttonHovered;
-  const sizes = useSizes();
+  const sizes = useListSizes();
+  const { z } = sizes;
   /** Nothing to open (empty project or all rows pinned) falls back to plain toggling, chevron included. */
   const openMode = onOpenTop ? openTopMode : "off";
   const headerLabel =
@@ -341,8 +343,8 @@ function ProjectHeader({
             maxWidth: "45%",
             flexDirection: "row",
             alignItems: "center",
-            gap: 3,
-            paddingHorizontal: 5,
+            gap: z(3),
+            paddingHorizontal: z(5),
             borderRadius: 4,
             overflow: "hidden",
           }}
@@ -361,8 +363,8 @@ function ProjectHeader({
               }}
             />
           ) : null}
-          <Icon name="Server" color={hostColor} size={fontSize - 3} />
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: hostColor, fontSize: fontSize - 2, lineHeight }}>
+          <Icon name="Server" color={hostColor} size={fontSize - z(3)} />
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: hostColor, fontSize: fontSize - z(2), lineHeight }}>
             {hostTag}
           </Text>
         </View>
@@ -383,7 +385,7 @@ function ProjectHeader({
           label={t("a11y.newWorkspaceIn", { name: title })}
           visible={showActions}
           // Tight cluster: 2px after the count.
-          marginLeft={2 - HEADING_GAP}
+          marginLeft={2 - z(HEADING_GAP)}
           onPress={onNewWorkspace}
           onHoverChange={setButtonHovered}
           theme={theme}
@@ -394,7 +396,7 @@ function ProjectHeader({
         label={t("a11y.projectActions", { name: title })}
         visible={showActions}
         // 2px after +, as between the view header buttons: the + sits under the new group button.
-        marginLeft={onNewWorkspace ? 2 - HEADING_GAP : undefined}
+        marginLeft={onNewWorkspace ? 2 - z(HEADING_GAP) : undefined}
         onPress={onMenu}
         onHoverChange={setButtonHovered}
         theme={theme}
@@ -402,13 +404,13 @@ function ProjectHeader({
     </>
   );
   /** Vertical padding lives on the pressables, so in On mode the title and chevron cover the full row height. */
-  const padY = { paddingTop: projectHeadingPadTop(tight, nested, sizes.touch), paddingBottom: 4 };
+  const padY = { paddingTop: z(projectHeadingPadTop(tight, nested, sizes.touch)), paddingBottom: z(4) };
   const rowStyle = {
     flexDirection: "row" as const,
     alignItems: "center" as const,
-    gap: HEADING_GAP,
-    paddingLeft: HEADING_INSET,
-    paddingRight: 8,
+    gap: z(HEADING_GAP),
+    paddingLeft: z(HEADING_INSET),
+    paddingRight: z(8),
   };
   if (openMode === "off")
     return (
@@ -444,7 +446,7 @@ function ProjectHeader({
           ...padY,
           // A finger needs more than the chevron: from the view's edge to the title.
           ...(sizes.touch
-            ? { marginLeft: -HEADING_INSET, paddingLeft: HEADING_INSET, marginRight: -HEADING_GAP, paddingRight: HEADING_GAP }
+            ? { marginLeft: -z(HEADING_INSET), paddingLeft: z(HEADING_INSET), marginRight: -z(HEADING_GAP), paddingRight: z(HEADING_GAP) }
             : null),
         }}
       >
@@ -457,7 +459,7 @@ function ProjectHeader({
         onHoverOut={() => setHovered(false)}
         onPress={() => onOpenTop?.()}
         {...pressProps}
-        style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: HEADING_GAP, ...padY }}
+        style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: z(HEADING_GAP), ...padY }}
       >
         {heading}
       </Pressable>
@@ -475,6 +477,7 @@ function NewWorkspaceRow({
   metrics: ReturnType<typeof densityMetrics>;
 }) {
   const t = useT();
+  const { z } = useListSizes();
   const [hovered, setHovered] = useState(false);
   const color = hovered ? theme.colors.foreground : theme.colors.foregroundMuted;
   return (
@@ -487,11 +490,11 @@ function NewWorkspaceRow({
       style={{
         minHeight: metrics.rowMinHeight,
         paddingVertical: metrics.rowPaddingVertical,
-        paddingRight: 12,
+        paddingRight: z(12),
         paddingLeft: metrics.rowIndent,
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
+        gap: z(8),
       }}
     >
       <Icon name="Plus" color={color} size={metrics.secondaryFontSize} />
@@ -515,6 +518,7 @@ function ShowMoreRow({
   metrics: ReturnType<typeof densityMetrics>;
 }) {
   const t = useT();
+  const { z } = useListSizes();
   const [hovered, setHovered] = useState(false);
   const color = hovered ? theme.colors.foreground : theme.colors.foregroundMuted;
   const label = t("common.showMore", { count });
@@ -528,11 +532,11 @@ function ShowMoreRow({
       style={{
         minHeight: metrics.rowMinHeight,
         paddingVertical: metrics.rowPaddingVertical,
-        paddingRight: 12,
+        paddingRight: z(12),
         paddingLeft: metrics.rowIndent,
         flexDirection: "row",
         alignItems: "center",
-        gap: 8,
+        gap: z(8),
       }}
     >
       <Icon name="ChevronDown" color={color} size={metrics.secondaryFontSize} />
@@ -567,6 +571,7 @@ function PinnedHeader({
   lineHeight: number;
 }) {
   const t = useT();
+  const { z } = useListSizes();
   const [hovered, setHovered] = useState(false);
   const [buttonHovered, setButtonHovered] = useState(false);
   const showActions = SHOW_ACTIONS_ALWAYS || hovered || buttonHovered;
@@ -581,11 +586,11 @@ function PinnedHeader({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: HEADING_GAP,
-        paddingLeft: HEADING_INSET,
-        paddingRight: 8,
-        paddingTop: 8,
-        paddingBottom: 4,
+        gap: z(HEADING_GAP),
+        paddingLeft: z(HEADING_INSET),
+        paddingRight: z(8),
+        paddingTop: z(8),
+        paddingBottom: z(4),
       }}
     >
       <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} color={theme.colors.foregroundMuted} size={fontSize} />
@@ -604,7 +609,7 @@ function PinnedHeader({
         {t("pinned.title")}
       </Text>
       {/* Same column as group counts: centered under the new group button. */}
-      <CountColumn count={count} theme={theme} marginRight={2 - HEADING_GAP} />
+      <CountColumn count={count} theme={theme} marginRight={2 - z(HEADING_GAP)} />
       <HeadingButton
         icon="Ellipsis"
         label={t("pinned.edit")}
@@ -639,7 +644,8 @@ function SectionHeader({
   lineHeight: number;
 }) {
   const t = useT();
-  const sizes = useSizes();
+  const sizes = useListSizes();
+  const { z } = sizes;
   return (
     <Pressable
       accessibilityRole="button"
@@ -649,13 +655,13 @@ function SectionHeader({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: HEADING_GAP,
-        paddingLeft: HEADING_INSET,
+        gap: z(HEADING_GAP),
+        paddingLeft: z(HEADING_INSET),
         // Leaves the ⋯ column of other headings empty, so counts line up with group and Pinned counts.
-        paddingRight: 8 + sizes.buttonWidth + 2,
-        minHeight: sizes.touch ? 44 : undefined,
-        paddingTop: 8,
-        paddingBottom: 4,
+        paddingRight: z(8) + sizes.buttonWidth + 2,
+        minHeight: sizes.touch ? z(44) : undefined,
+        paddingTop: z(8),
+        paddingBottom: z(4),
       }}
     >
       <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} color={theme.colors.foregroundMuted} size={fontSize} />
@@ -663,7 +669,7 @@ function SectionHeader({
         <Icon name="CircleDashed" color={indicatorColor(theme, indicator)} size={fontSize} />
       ) : indicator ? (
         <View style={{ width: fontSize, alignItems: "center" }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: indicatorColor(theme, indicator) }} />
+          <View style={{ width: z(8), height: z(8), borderRadius: z(4), backgroundColor: indicatorColor(theme, indicator) }} />
         </View>
       ) : (
         <Icon name="Tag" color={theme.colors.foregroundMuted} size={fontSize} />
@@ -682,7 +688,7 @@ function SectionHeader({
 /** Paseo's filter empty state: shown when the filters hide every workspace, with a Clear filters button. */
 function FilterEmptyState({ onClear, theme }: { onClear(): void; theme: PluginSidebarViewProps["theme"] }) {
   const t = useT();
-  const { touch } = useSizes();
+  const { touch } = useListSizes();
   const [hovered, setHovered] = useState(false);
   return (
     <View
@@ -726,8 +732,9 @@ function FilterEmptyState({ onClear, theme }: { onClear(): void; theme: PluginSi
 
 export function SidebarPlusView({ active, navigation, theme, layout }: PluginSidebarViewProps) {
   const t = useT();
-  const sizes = useReportCompact(layout.compact);
-  const { state, filters: storedFilters, clearFilters } = useDisplaySettings();
+  const { state, filters: storedFilters, clearFilters, zoom } = useDisplaySettings();
+  const sizes = useReportLayout(layout.compact, zoom);
+  const { z } = sizes;
   const settings = state.status === "ready" ? state.values : DEFAULT_SETTINGS;
   const { groups: groupsDoc, moveProject, setGroupOrder, setProjectOrder: setProjectsOrder } = useGroups();
   const marks = useMarks();
@@ -1254,13 +1261,13 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
   /** Height of the headings stuck above a spot's row (web; nothing sticks on native). */
   const stuckAbove = (spot: WorkspaceSpot | null): number => {
     if (Platform.OS !== "web" || !spot) return 0;
-    const line = densityMetrics(settings, sizes.touch).primaryLineHeight;
-    if (spot.kind === "section") return sizes.touch ? 44 : line + 12;
+    const line = densityMetrics(settings, sizes.touch, zoom).primaryLineHeight;
+    if (spot.kind === "section") return sizes.touch ? z(44) : line + z(8) + z(4);
     // The buttons are taller than the text, less what reaches into the padding.
     const content = Math.max(line, sizes.buttonHeight + 2 * sizes.buttonInset);
-    if (spot.kind === "pinned") return content + 12;
+    if (spot.kind === "pinned") return content + z(8) + z(4);
     const nested = spot.groupIds.length > 0;
-    return (nested ? groupHeadingHeight : 0) + projectHeadingPadTop(false, nested, sizes.touch) + content + 4;
+    return (nested ? groupHeadingHeight : 0) + z(projectHeadingPadTop(false, nested, sizes.touch)) + content + z(4);
   };
   const jump = useJumpToRow(drag.scrollRef, viewportRef, activeKey, stuckAbove(activeSpot));
   const latestJump = useJumpToRow(drag.scrollRef, viewportRef, latestKey, stuckAbove(latestSpot));
@@ -1330,9 +1337,9 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
     void viewCollapse.expand({ groups: [group, parent].flatMap((entry) => (entry ? [entry.id] : [])), projects: [key] });
     navigation.openWorkspace(reference);
   }, [created, unfiltered, groupsDoc, moveProject, viewCollapse, navigation, toast, t]);
-  const metrics = useMemo(() => densityMetrics(settings, sizes.touch), [settings, sizes.touch]);
+  const metrics = useMemo(() => densityMetrics(settings, sizes.touch, zoom), [settings, sizes.touch, zoom]);
   /** Workspace rows of a project sit right of the line that ties them to it. */
-  const rowMetrics = useMemo(() => ({ ...metrics, rowIndent: metrics.rowIndent + PROJECT_LINE_INDENT }), [metrics]);
+  const rowMetrics = useMemo(() => ({ ...metrics, rowIndent: metrics.rowIndent + z(PROJECT_LINE_INDENT) }), [metrics, z]);
   const hostLabel = (hostId: string) => hostLabels.get(hostId) ?? hostId;
   const renderProject = (
     project: (typeof projects)[number],
@@ -1470,7 +1477,7 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
               position: "absolute",
               top: headingHeight,
               bottom: 4,
-              left: HEADING_INSET + Math.round(metrics.primaryFontSize / 2),
+              left: z(HEADING_INSET) + Math.round(metrics.primaryFontSize / 2),
               width: 1,
               zIndex: 1,
               backgroundColor: theme.colors.border,
@@ -1516,7 +1523,7 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
    * Nested content shift. At large indentation a child's chevron lines up with its group's icon (after the
    * group's chevron and gap); smaller indentation options shrink the step in proportion.
    */
-  const nestIndent = Math.max(MIN_NEST_INDENT, Math.round((metrics.primaryFontSize + HEADING_GAP) * metrics.indentScale));
+  const nestIndent = Math.max(z(MIN_NEST_INDENT), Math.round((metrics.primaryFontSize + z(HEADING_GAP)) * metrics.indentScale));
   /** A subgroup inside its group body: heading (draggable among its siblings, not sticky yet), then its projects. */
   const renderSubgroup = (subgroup: Group, parent: Group, index: number, behind: string) => {
     const parentId = parent.id;
@@ -1560,9 +1567,9 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
           pointerEvents="none"
           style={{
             position: "absolute",
-            top: index === 0 ? 4 : 16,
+            top: z(index === 0 ? 4 : 16),
             bottom: 2,
-            left: HEADING_INSET - 8,
+            left: z(HEADING_INSET - 8),
             width: SUBGROUP_LINE,
             borderRadius: SUBGROUP_LINE / 2,
             zIndex: STICKY_SECTION_Z + 1,
@@ -1593,8 +1600,8 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
         raised={drag.containsDragged(group.id)}
         onLayout={drag.onGroupLayout(group.id)}
         style={{
-          marginTop: 8,
-          paddingBottom: open ? 6 : 0,
+          marginTop: z(8),
+          paddingBottom: open ? z(6) : 0,
           borderRadius: GROUP_RADIUS,
           backgroundColor: bodyFill,
           opacity: marks.has("hidden", "groups", group.id) ? HIDDEN_OPACITY : 1,
@@ -1807,7 +1814,7 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
                                   settings={settings}
                                   pinned
                                   // Lines up with the chevrons of projects nested under a group.
-                                  indent={HEADING_INSET + nestIndent}
+                                  indent={z(HEADING_INSET) + nestIndent}
                                   pressProps={pressProps}
                                   firstClick={firstWorkspaceClick}
                                   onMenu={openWorkspaceMenu}

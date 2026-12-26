@@ -5,7 +5,7 @@ import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { Pressable, Text, View } from "react-native";
 import type { DensityMetrics } from "../shared/display-settings";
 import { useT } from "./i18n";
-import { useSizes } from "./touch";
+import { useListSizes } from "./touch";
 import { StatusIndicator } from "./status-indicator";
 
 type Navigation = PluginSidebarViewProps["navigation"];
@@ -179,10 +179,10 @@ const AgentItem = memo(function AgentItem({
     [agentId, inWorkspace],
   );
   const children = useAgents({ hosts, where: isChild, orderBy: NEWEST_FIRST });
-  const { touch } = useSizes();
+  const { touch, zoom, z } = useListSizes();
   if (!agent) return null;
   const title = agent.title ?? t("row.untitledAgent");
-  const lineHeight = touch ? 40 : metrics.secondaryLineHeight + 6;
+  const lineHeight = touch ? z(40) : metrics.secondaryLineHeight + z(6);
   return (
     <>
       <Pressable
@@ -192,15 +192,15 @@ const AgentItem = memo(function AgentItem({
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
           flexDirection: "row",
           alignItems: "center",
-          gap: 6,
+          gap: z(6),
           minHeight: lineHeight,
-          paddingLeft: inset + depth * NEST_INDENT,
-          paddingRight: 12,
+          paddingLeft: inset + depth * z(NEST_INDENT),
+          paddingRight: z(12),
           backgroundColor:
             reference.key === activeAgentKey ? theme.colors.surface2 : pressed || hovered ? theme.colors.surface1 : "transparent",
         })}
       >
-        <StatusIndicator indicator={agent.needsInput || waitsForPermission ? "needs_input" : "running"} kind="local_checkout" theme={theme} height={lineHeight} />
+        <StatusIndicator indicator={agent.needsInput || waitsForPermission ? "needs_input" : "running"} kind="local_checkout" theme={theme} height={lineHeight} zoom={zoom} />
         <Text
           numberOfLines={1}
           style={{
