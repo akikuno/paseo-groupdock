@@ -1,7 +1,7 @@
 {
   "name": "paseo-groupdock",
-  "version": "0.6.0",
-  "description": "A sidebar for Paseo with framed project groups, stars, one-click hiding, and new workspaces created inside a group.",
+  "version": "0.6.1",
+  "description": "Color-framed project groups for the Paseo sidebar, with stars, one-click hiding, zoom, and new workspaces created inside a group.",
   "keywords": [
     "paseo",
     "paseo-plugin",

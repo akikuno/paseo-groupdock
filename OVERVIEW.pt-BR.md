@@ -5,12 +5,14 @@ O GroupDock é uma visualização de barra lateral em que você cria grupos para
 - Requer Paseo 0.16.0 ou posterior no daemon e no app.
 - Depois de instalar, escolha **GroupDock** em **Configurações > Barra lateral**. Escolha ali a barra lateral padrão para voltar.
 - Selecione o botão de controles deslizantes no topo da visualização para abrir as **Preferências de exibição**. Lá você muda os campos das linhas, o tamanho do texto, a altura da linha ou o recuo.
+- **Zoom neste dispositivo**, também nas **Preferências de exibição**, redimensiona toda a lista de 50% a 200%. Cada dispositivo guarda o próprio nível.
 - Disponível em inglês, chinês (simplificado), japonês, coreano, espanhol, francês, português (Brasil), russo e árabe.
 
 ## Organizar
 
 - **Estrelas:** colocam um grupo, projeto ou workspace no início do seu nível.
 - **Ocultar:** remove um item da lista com um clique. O botão de olho mostra os itens ocultos para restaurá-los; a busca também os encontra.
+- **Fixar:** pressione o alfinete de um workspace para movê-lo para a seção de fixados e pressione de novo para desafixar.
 - **Molduras:** uma linha e um fundo suave na cor do grupo mostram até onde ele vai.
 - **Criar em um grupo:** o + do grupo cria um workspace em um de seus projetos ou em uma pasta; um projeto sem grupo entra nele.
 - **Grupos e subgrupos:** coloque projetos em grupos, com um nível de subgrupos, cada um com uma cor e um ícone ou emoji.
@@ -47,6 +49,7 @@ O GroupDock é uma visualização de barra lateral em que você cria grupos para
 ## Agir
 
 - **Menu do workspace:** copiar caminho ou branch, renomear, fixar, rótulos e arquivar com uma etapa de confirmação.
+- **Renomear:** no desktop, clique duas vezes no nome de um workspace, digite o novo título e pressione Enter.
 - **Menu do projeto:** novo workspace, copiar caminho, cor e ícone, mover para grupo e arquivar workspaces.
 - **Menu do grupo:** editar, novo subgrupo, mover um subgrupo para outro grupo ou torná-lo grupo principal, recolher ou expandir todos os projetos e excluir.
 - **Arquivamento em massa:** arquive vários workspaces de um projeto de uma vez, com seleções rápidas para concluídos, mesclados e ociosos. Workspaces em execução, aguardando entrada, fixados e abertos no momento, além dos que têm um pull request aberto ou em rascunho, não são selecionados por padrão.

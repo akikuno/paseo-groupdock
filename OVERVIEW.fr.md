@@ -5,12 +5,14 @@ GroupDock est une vue de barre latérale où vous créez des groupes pour vos pr
 - Nécessite Paseo 0.16.0 ou une version ultérieure sur le daemon et l’application.
 - Après l’installation, choisissez **GroupDock** dans **Paramètres > Barre latérale**. Choisissez-y la barre latérale par défaut pour revenir en arrière.
 - Sélectionnez le bouton à curseurs en haut de la vue pour ouvrir les **Préférences d’affichage**. Vous pouvez y modifier les champs des lignes, la taille du texte, la hauteur de ligne ou le retrait.
+- **Zoom sur cet appareil**, aussi dans les **Préférences d’affichage**, redimensionne toute la liste de 50 % à 200 %. Chaque appareil conserve son propre niveau.
 - Disponible en anglais, chinois (simplifié), japonais, coréen, espagnol, français, portugais (Brésil), russe et arabe.
 
 ## Organiser
 
 - **Étoiles :** placent un groupe, un projet ou un espace de travail en tête de son niveau.
 - **Masquer :** retire un élément de la liste en un clic. Le bouton en forme d’œil affiche les éléments masqués pour les rétablir ; la recherche les trouve aussi.
+- **Épingler :** appuyez sur l’épingle d’un espace de travail pour le placer dans la section des éléments épinglés, puis de nouveau pour le désépingler.
 - **Cadres :** une ligne et une teinte de la couleur du groupe montrent son étendue.
 - **Créer dans un groupe :** le + du groupe crée un espace de travail dans un de ses projets ou dans un dossier ; un projet sans groupe le rejoint.
 - **Groupes et sous-groupes :** placez les projets dans des groupes, avec un niveau de sous-groupes, chacun avec une couleur et une icône ou un emoji.
@@ -47,6 +49,7 @@ GroupDock est une vue de barre latérale où vous créez des groupes pour vos pr
 ## Agir
 
 - **Menu de l’espace de travail :** copier le chemin ou la branche, renommer, épingler, libellés, et archiver avec une étape de confirmation.
+- **Renommer :** sur ordinateur, double-cliquez sur le nom d’un espace de travail, saisissez un nouveau titre et appuyez sur Entrée.
 - **Menu du projet :** nouvel espace de travail, copier le chemin, couleur et icône, déplacer vers un groupe, et archiver des espaces de travail.
 - **Menu du groupe :** modifier, nouveau sous-groupe, déplacer un sous-groupe vers un autre groupe ou en faire un groupe principal, replier ou déplier tous les projets, et supprimer.
 - **Archivage groupé :** archivez d’un coup plusieurs espaces de travail d’un projet, avec des sélections rapides pour les espaces terminés, fusionnés et inactifs. Les espaces en cours, en attente de saisie, épinglés ou actuellement ouverts, ainsi que ceux qui ont une pull request ouverte ou en brouillon, ne sont pas sélectionnés par défaut.

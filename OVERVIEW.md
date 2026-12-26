@@ -5,12 +5,14 @@ GroupDock is a sidebar view where you create groups for your projects, or group 
 - Requires Paseo 0.16.0 or later on the daemon and the app.
 - After installing, choose **GroupDock** in **Settings > Sidebar**. Pick the default sidebar there to switch back.
 - Select the sliders button at the top of the view to open **Display preferences**. Change row fields, text size, row height, or indentation there.
+- **Zoom on this device**, also in Display preferences, scales the whole list from 50% to 200%. Each device keeps its own level.
 - Available in English, Chinese (Simplified), Japanese, Korean, Spanish, French, Portuguese (Brazil), Russian, and Arabic.
 
 ## Organize
 
 - **Stars:** put a group, project, or workspace first at its own level. Point at it and press the star, or use its menu.
 - **Hide:** remove a group, project, or workspace from the list with one click. The eye button in the header shows hidden items, dimmed, to bring them back. Search also finds them.
+- **Pin:** press the pin on a workspace row to move it to the Pinned section, and press it again to unpin.
 - **Frames:** a line and tint in the group's color run from its heading to its last row.
 - **New workspace in a group:** the + on a group heading starts a workspace in one of its projects, or in a folder you pick. A project that is new to the sidebar joins the group.
 - **Groups and subgroups:** put projects in groups, one subgroup level deep, each with a color and an icon or emoji.
@@ -47,6 +49,7 @@ GroupDock is a sidebar view where you create groups for your projects, or group 
 ## Act
 
 - **Workspace menu:** copy path or branch, rename, pin, labels, and archive with a confirm step.
+- **Rename:** double-click a workspace name on desktop, type a new title, and press Enter.
 - **Project menu:** new workspace, copy path, color and icon, move to group, and archive workspaces.
 - **Group menu:** edit, new subgroup, move a subgroup to another group or make it a top-level group, collapse or expand all projects, and delete.
 - **Bulk archive:** archive many workspaces from a project at once, with quick picks for done, merged, and idle workspaces. Running, needs input, pinned, and currently open workspaces, and those with an open or draft PR, are unselected by default.

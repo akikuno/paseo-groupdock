@@ -1,10 +1,12 @@
+<img src="./assets/icon.png" width="96" alt="GroupDock logo">
+
 # GroupDock for Paseo
 
 **English** · [日本語](./README.ja.md)
 
 A sidebar for [Paseo](https://paseo.sh) that shows where each project group starts and ends, keeps important items on top, and hides the rest with one click.
 
-<img src="./assets/overview-en.png" width="320" alt="Project groups framed in orange, blue, and green, with a starred project first in its group">
+<img src="./assets/hero-en.png" width="800" alt="GroupDock sidebar with project groups framed in orange, blue, and green">
 
 ## Install
 

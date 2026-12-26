@@ -1,7 +1,7 @@
 {
   "id": "paseo-groupdock",
   "name": "GroupDock",
-  "description": "A sidebar for Paseo with framed project groups, stars, one-click hiding, and new workspaces created inside a group.",
+  "description": "Color-framed project groups for the Paseo sidebar, with stars, one-click hiding, zoom, and new workspaces created inside a group.",
   "translations": {
     "ar": {
       "description": "شريط جانبي لـ Paseo بمجموعات مشاريع مؤطّرة ونجوم وإخفاء بنقرة واحدة وإنشاء مساحات عمل داخل المجموعة مباشرة."
@@ -35,6 +35,7 @@
   },
   "icon": "assets/icon.png",
   "media": [
+    "assets/hero-en.png",
     "assets/overview-en.png",
     "assets/hidden-en.png",
     "assets/add-en.png"

@@ -5,12 +5,14 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 - Requiere Paseo 0.16.0 o posterior en el daemon y en la app.
 - Después de instalarlo, elige **GroupDock** en **Ajustes > Barra lateral**. Elige ahí la barra lateral predeterminada para volver.
 - Selecciona el botón de controles deslizantes en la parte superior de la vista para abrir **Preferencias de vista**. Ahí puedes cambiar los campos de las filas, el tamaño de texto, el alto de fila o la sangría.
+- **Zoom en este dispositivo**, también en **Preferencias de vista**, cambia el tamaño de toda la lista del 50 % al 200 %. Cada dispositivo guarda su propio nivel.
 - Disponible en inglés, chino (simplificado), japonés, coreano, español, francés, portugués (Brasil), ruso y árabe.
 
 ## Organizar
 
 - **Estrellas:** colocan un grupo, proyecto o espacio de trabajo al principio de su nivel.
 - **Ocultar:** quita un elemento de la lista con un clic. El botón del ojo muestra los elementos ocultos para recuperarlos; la búsqueda también los encuentra.
+- **Fijar:** pulsa el pin de un espacio de trabajo para moverlo a la sección de fijados y vuelve a pulsarlo para desfijarlo.
 - **Marcos:** una línea y un fondo tenue del color del grupo muestran hasta dónde llega.
 - **Crear en un grupo:** el + del grupo crea un espacio de trabajo en uno de sus proyectos o en una carpeta; un proyecto sin grupo se une a él.
 - **Grupos y subgrupos:** pon los proyectos en grupos, con un nivel de subgrupos, cada uno con un color y un icono o emoji.
@@ -47,6 +49,7 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 ## Acciones
 
 - **Menú del espacio de trabajo:** copiar ruta o rama, renombrar, fijar, etiquetas y archivar con un paso de confirmación.
+- **Cambiar nombre:** en el escritorio, haz doble clic en el nombre de un espacio de trabajo, escribe el nuevo título y pulsa Intro.
 - **Menú del proyecto:** nuevo espacio de trabajo, copiar ruta, color e icono, mover a un grupo y archivar espacios de trabajo.
 - **Menú del grupo:** editar, nuevo subgrupo, mover un subgrupo a otro grupo o convertirlo en grupo principal, contraer o expandir todos los proyectos y eliminar.
 - **Archivado en bloque:** archiva a la vez muchos espacios de trabajo de un proyecto, con selecciones rápidas para los listos, fusionados e inactivos. Los espacios de trabajo en curso, que requieren entrada, fijados o abiertos en ese momento, y los que tienen un pull request abierto o en borrador, no se seleccionan por defecto.

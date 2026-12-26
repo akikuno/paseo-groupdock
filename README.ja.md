@@ -1,3 +1,5 @@
+<img src="./assets/icon.png" width="96" alt="GroupDock logo">
+
 # GroupDock for Paseo
 
 [English](./README.md) · **日本語**
