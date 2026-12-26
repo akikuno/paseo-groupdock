@@ -49,6 +49,17 @@
     "archiving": "جارٍ الأرشفة…",
     "untitledAgent": "وكيل بلا عنوان"
   },
+  "schedule": {
+    "next": "التالي {{time}}",
+    "last": "الأخير {{time}}",
+    "lastSucceeded": "الأخير {{time}} ناجح",
+    "lastFailed": "فشل الأخير {{time}}",
+    "running": "قيد التشغيل",
+    "runningSince": "قيد التشغيل منذ {{time}}",
+    "paused": "متوقف مؤقتًا",
+    "overdue": "لم يبدأ في {{time}}",
+    "a11y": "المهمة المجدولة {{name}}: {{state}}"
+  },
   "status": {
     "needs_input": "بانتظار إدخال",
     "failed": "فشل",
@@ -256,6 +267,7 @@
     "showBackground": "إظهار مساحات العمل الخلفية",
     "showLastActivity": "إظهار آخر نشاط",
     "showRunningAgents": "إظهار الوكلاء قيد التشغيل",
+    "showSchedules": "إظهار المهام المجدولة",
     "order": "الترتيب",
     "manual": "يدوي",
     "newWorkspaces": "مساحات عمل جديدة",

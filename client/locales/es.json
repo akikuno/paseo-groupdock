@@ -45,6 +45,17 @@
     "archiving": "Archivando…",
     "untitledAgent": "Agente sin título"
   },
+  "schedule": {
+    "next": "Próxima {{time}}",
+    "last": "última {{time}}",
+    "lastSucceeded": "última {{time}} correcta",
+    "lastFailed": "Última {{time}} fallida",
+    "running": "En ejecución",
+    "runningSince": "En ejecución desde {{time}}",
+    "paused": "En pausa",
+    "overdue": "No se inició ({{time}})",
+    "a11y": "Programación {{name}}: {{state}}"
+  },
   "status": {
     "needs_input": "requiere entrada",
     "failed": "falló",
@@ -232,6 +243,7 @@
     "showBackground": "Mostrar espacios en segundo plano",
     "showLastActivity": "Mostrar última actividad",
     "showRunningAgents": "Mostrar agentes en ejecución",
+    "showSchedules": "Mostrar programaciones",
     "order": "Orden",
     "manual": "Manual",
     "newWorkspaces": "Espacios nuevos",

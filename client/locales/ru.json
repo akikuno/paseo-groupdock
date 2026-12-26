@@ -47,6 +47,17 @@
     "archiving": "Архивация…",
     "untitledAgent": "Агент без названия"
   },
+  "schedule": {
+    "next": "Следующий {{time}}",
+    "last": "прошлый {{time}}",
+    "lastSucceeded": "прошлый {{time}} успешно",
+    "lastFailed": "Прошлый {{time}} с ошибкой",
+    "running": "Выполняется",
+    "runningSince": "Выполняется с {{time}}",
+    "paused": "Приостановлено",
+    "overdue": "Не запущено в {{time}}",
+    "a11y": "Расписание {{name}}: {{state}}"
+  },
   "status": {
     "needs_input": "ждёт ввода",
     "failed": "ошибка",
@@ -244,6 +255,7 @@
     "showBackground": "Показывать фоновые области",
     "showLastActivity": "Показывать активность",
     "showRunningAgents": "Показывать работающих агентов",
+    "showSchedules": "Показывать расписания",
     "order": "Порядок",
     "manual": "Вручную",
     "newWorkspaces": "Новые области",

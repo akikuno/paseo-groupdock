@@ -45,6 +45,17 @@
     "archiving": "보관 중…",
     "untitledAgent": "제목 없는 에이전트"
   },
+  "schedule": {
+    "next": "다음 {{time}}",
+    "last": "지난 실행 {{time}}",
+    "lastSucceeded": "지난 실행 {{time}} 성공",
+    "lastFailed": "지난 실행 {{time}} 실패",
+    "running": "실행 중",
+    "runningSince": "실행 중, {{time}} 시작",
+    "paused": "일시 중지됨",
+    "overdue": "{{time}} 예정 실행이 시작되지 않음",
+    "a11y": "예약 실행 {{name}}: {{state}}"
+  },
   "status": {
     "needs_input": "입력 필요",
     "failed": "실패",
@@ -232,6 +243,7 @@
     "showBackground": "백그라운드 워크스페이스 표시",
     "showLastActivity": "최근 활동 표시",
     "showRunningAgents": "실행 중인 에이전트 표시",
+    "showSchedules": "예약 실행 표시",
     "order": "순서",
     "manual": "수동",
     "newWorkspaces": "새 워크스페이스",

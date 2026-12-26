@@ -67,6 +67,7 @@ import { type JumpTracker, JumpPills, useJumpToRow } from "./jump-to-active";
 import { useSectionReveal } from "./reveal";
 import { useWorkspaceActivity } from "./workspace-activity";
 import { useMinuteNow } from "./snapshot-fields";
+import { ScheduleRows, useProjectSchedules } from "./schedules";
 import { type CappedSection, capSectionItems, cutoffOf } from "../shared/section-cap";
 import { stickyStyle, useSurfaceBehind } from "./web";
 
@@ -1307,6 +1308,7 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
       );
     return <View key={key}>{content}</View>;
   };
+  const schedules = useProjectSchedules(state.status === "ready" && settings.showSchedules && settings.grouping === "project");
   const allProjects = useProjects();
   /** Workspace groups are keyed by the project ref key. */
   const projectRefs = useMemo(() => new Map(allProjects.map((reference) => [reference.key, reference])), [allProjects]);
@@ -1387,7 +1389,7 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
         lineHeight={metrics.primaryLineHeight}
       />
     );
-    const body = collapsed ? null : project.items.length === 0 ? (
+    const rows = collapsed ? null : project.items.length === 0 ? (
       projectRef ? (
         <NewWorkspaceRow onPress={() => navigation.openProject(projectRef)} theme={theme} metrics={rowMetrics} />
       ) : null
@@ -1433,6 +1435,15 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
           <ShowMoreRow count={capped.hidden} onPress={() => reveal.revealSection(key)} theme={theme} metrics={rowMetrics} />
         ) : null}
       </>
+    );
+    const scheduled = collapsed || searching ? undefined : schedules.get(key);
+    const body = scheduled ? (
+      <>
+        <ScheduleRows items={scheduled} navigation={navigation} theme={theme} metrics={rowMetrics} />
+        {rows}
+      </>
+    ) : (
+      rows
     );
     // Stuck headings sit at a different screen position than their measured layout slot, so drop
     // targets under them would be off. A drag turns sticking off for the whole list.

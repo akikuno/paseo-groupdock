@@ -18,6 +18,7 @@ O GroupDock é uma visualização de barra lateral em que você cria grupos para
 - **Recolher:** grupos e projetos recolhidos mostram uma contagem, e um ponto de status quando algo precisa de atenção ou está em execução. O botão Recolher tudo no cabeçalho recolhe ou expande todas as seções de uma vez. As seções também podem começar recolhidas.
 - **Abrir o primeiro espaço:** opcional. Um clique no nome de um projeto abre o primeiro workspace dele, e a seta recolhe o projeto.
 - **Ícones de projeto:** opcional. Os nomes dos projetos mostram o ícone de projeto do Paseo, enviado nas configurações do projeto no Paseo ou encontrado no repositório, no lugar do ícone do GroupDock. Projetos sem ícone mantêm o ícone do GroupDock.
+- **Agendamentos:** sob o nome do projeto, cada agendamento mostra a próxima execução e o resultado da última, ou se está em execução, falhou, está em pausa ou não iniciou no horário. Heartbeats mostram o próximo horário, ou se estão em pausa ou atrasados (Paseo 0.18.2 ou posterior). Pressione um agendamento em execução ou um heartbeat para abrir o agente. Aparecem ao agrupar por projeto, para o host em que a visualização é executada, com o projeto expandido e sem busca ativa. Agendamentos encerrados ou cujo projeto não está na barra lateral não aparecem.
 - **Agrupar por:** projeto, status ou rótulo.
 - **Ordem:** por nome, última atividade ou data de criação, ou Manual para arrastar os workspaces para uma ordem salva. Em Manual, Espaços novos define onde ficam os que não foram arrastados.
 - **Limites:** mostre os poucos workspaces mais recentes por seção de projeto ou rótulo, e oculte os que estão sem uso há um número definido de dias. O restante fica atrás de uma linha Mostrar mais, a contagem do cabeçalho continua sendo a total, o workspace aberto sempre aparece, e a busca ou os filtros ignoram os limites.
@@ -54,6 +55,7 @@ O GroupDock é uma visualização de barra lateral em que você cria grupos para
 
 - Lê workspaces, projetos, agentes e hosts dos seus hosts Paseo conectados, incluindo detalhes de pull requests, verificações e serviços.
 - Com os ícones de projeto do Paseo ativados, lê a imagem do ícone do projeto no host: a enviada nas configurações do projeto no Paseo ou um arquivo de ícone na pasta do projeto.
+- Com Mostrar agendamentos ativado, lê os agendamentos com o comando `paseo schedule` do host a cada 30 segundos. Nunca os altera.
 - Só altera um workspace (renomear, fixar, rótulos, arquivar) quando você escolhe essa ação.
 - Grupos, ordem dos projetos, cores e ícones dos cabeçalhos, preferências de exibição e a ordem manual dos workspaces e dos fixados ficam salvos nas configurações do plugin no host Paseo e são compartilhados pelos dispositivos dele.
 - Filtros e o estado recolhido ficam salvos em cada dispositivo.

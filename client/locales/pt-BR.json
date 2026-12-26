@@ -45,6 +45,17 @@
     "archiving": "Arquivando…",
     "untitledAgent": "Agente sem título"
   },
+  "schedule": {
+    "next": "Próxima {{time}}",
+    "last": "última {{time}}",
+    "lastSucceeded": "última {{time}} concluída",
+    "lastFailed": "Última {{time}} falhou",
+    "running": "Em execução",
+    "runningSince": "Em execução desde {{time}}",
+    "paused": "Em pausa",
+    "overdue": "Não iniciou ({{time}})",
+    "a11y": "Agendamento {{name}}: {{state}}"
+  },
   "status": {
     "needs_input": "aguarda entrada",
     "failed": "falhou",
@@ -232,6 +243,7 @@
     "showBackground": "Mostrar espaços em segundo plano",
     "showLastActivity": "Mostrar última atividade",
     "showRunningAgents": "Mostrar agentes em execução",
+    "showSchedules": "Mostrar agendamentos",
     "order": "Ordem",
     "manual": "Manual",
     "newWorkspaces": "Espaços novos",

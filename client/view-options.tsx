@@ -1147,6 +1147,14 @@ export function ViewOptionsHeader({
                 disabled={disabled}
                 theme={theme}
               />
+              {/* Under project headers: project grouping only. */}
+              <SwitchRow
+                label={t("options.showSchedules")}
+                value={settings.showSchedules}
+                onChange={(value) => void setOption("showSchedules", value)}
+                disabled={disabled || settings.grouping !== "project"}
+                theme={theme}
+              />
               <SwitchRow
                 label={t("options.collapseByDefault")}
                 value={collapseByDefault}

@@ -45,6 +45,17 @@
     "archiving": "アーカイブ中…",
     "untitledAgent": "無題のエージェント"
   },
+  "schedule": {
+    "next": "次回 {{time}}",
+    "last": "前回 {{time}}",
+    "lastSucceeded": "前回 {{time}} 成功",
+    "lastFailed": "前回 {{time}} 失敗",
+    "running": "実行中",
+    "runningSince": "実行中・{{time}}開始",
+    "paused": "一時停止中",
+    "overdue": "{{time}}の予定が未起動",
+    "a11y": "定期実行 {{name}}：{{state}}"
+  },
   "status": {
     "needs_input": "入力待ち",
     "failed": "失敗",
@@ -232,6 +243,7 @@
     "showBackground": "バックグラウンドのワークスペースを表示",
     "showLastActivity": "最終アクティビティを表示",
     "showRunningAgents": "実行中のエージェントを表示",
+    "showSchedules": "定期実行を表示",
     "order": "順序",
     "manual": "手動",
     "newWorkspaces": "新しいワークスペース",

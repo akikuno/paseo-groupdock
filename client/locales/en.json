@@ -45,6 +45,17 @@
     "archiving": "Archiving…",
     "untitledAgent": "Untitled agent"
   },
+  "schedule": {
+    "next": "Next {{time}}",
+    "last": "last {{time}}",
+    "lastSucceeded": "last {{time}} succeeded",
+    "lastFailed": "Last {{time}} failed",
+    "running": "Running",
+    "runningSince": "Running since {{time}}",
+    "paused": "Paused",
+    "overdue": "Did not start ({{time}})",
+    "a11y": "Schedule {{name}}: {{state}}"
+  },
   "status": {
     "needs_input": "needs input",
     "failed": "failed",
@@ -232,6 +243,7 @@
     "showBackground": "Show background workspaces",
     "showLastActivity": "Show last activity",
     "showRunningAgents": "Show running agents",
+    "showSchedules": "Show schedules",
     "order": "Order",
     "manual": "Manual",
     "newWorkspaces": "New workspaces",

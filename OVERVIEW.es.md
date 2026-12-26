@@ -18,6 +18,7 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 - **Contraer:** los grupos y proyectos contraídos muestran un recuento, y un punto de estado cuando algo requiere atención o está en curso. El botón Contraer todo del encabezado contrae o expande todas las secciones a la vez. Las secciones también pueden empezar contraídas.
 - **Abrir el primer espacio:** opcional. Un clic en el nombre de un proyecto abre su primer espacio de trabajo, y la flecha contrae el proyecto.
 - **Iconos de proyecto:** opcional. Los nombres de los proyectos muestran el icono del proyecto de Paseo, subido en los ajustes del proyecto de Paseo o encontrado en el repositorio, en lugar del icono de GroupDock. Los proyectos sin icono conservan su icono de GroupDock.
+- **Programaciones:** bajo el nombre del proyecto, cada programación muestra su próxima ejecución y el resultado de la última, o si está en curso, falló, está en pausa o no se inició a tiempo. Los heartbeats muestran la próxima hora, o si están en pausa o con retraso (Paseo 0.18.2 o posterior). Pulsa una programación en curso o un heartbeat para abrir su agente. Se muestran al agrupar por proyecto, para el host en el que se ejecuta la vista, con el proyecto desplegado y sin búsqueda activa. No aparecen las que ya terminaron ni aquellas cuyo proyecto no está en la barra lateral.
 - **Agrupar por:** proyecto, estado o etiqueta.
 - **Orden:** por nombre, última actividad o fecha de creación, o Manual para arrastrar los espacios de trabajo a un orden guardado. En Manual, Espacios nuevos elige dónde quedan los que no se han arrastrado.
 - **Límites:** muestra los pocos espacios de trabajo más recientes de cada sección de proyecto o etiqueta, y oculta los que llevan sin tocarse un número de días fijado. El resto queda tras una fila Mostrar más, el recuento del encabezado sigue siendo el total, el espacio de trabajo abierto siempre se muestra, y la búsqueda o los filtros ignoran los límites.
@@ -54,6 +55,7 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 
 - Lee espacios de trabajo, proyectos, agentes y hosts de tus hosts de Paseo conectados, incluidos los detalles de pull requests, comprobaciones y servicios.
 - Con los iconos de proyecto de Paseo activados, lee la imagen del icono del proyecto en el host: la subida en los ajustes del proyecto de Paseo o un archivo de icono en la carpeta del proyecto.
+- Con Mostrar programaciones activado, lee las programaciones con el comando `paseo schedule` del host cada 30 segundos. Nunca las cambia.
 - Solo cambia un espacio de trabajo (renombrar, fijar, etiquetas, archivar) cuando eliges esa acción.
 - Los grupos, el orden de los proyectos, los colores e iconos de los encabezados, las preferencias de vista y el orden manual de los espacios de trabajo y de los fijados se guardan en los ajustes del plugin en el host de Paseo y los comparten sus dispositivos.
 - Los filtros y el estado contraído se guardan en cada dispositivo.

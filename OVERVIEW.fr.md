@@ -18,6 +18,7 @@ GroupDock est une vue de barre latérale où vous créez des groupes pour vos pr
 - **Replier :** les groupes et projets repliés affichent un nombre, et un point de statut quand un travail demande votre attention ou est en cours. Le bouton Tout replier de l’en-tête replie ou déplie toutes les sections d’un coup. Les sections peuvent aussi être repliées par défaut.
 - **Ouvrir le premier espace :** facultatif. Un clic sur le nom d’un projet ouvre son premier espace de travail, et le chevron replie le projet.
 - **Icônes de projet :** facultatif. Les noms des projets affichent l’icône de projet de Paseo, importée dans les paramètres du projet de Paseo ou trouvée dans le dépôt, à la place de l’icône GroupDock. Les projets sans icône gardent leur icône GroupDock.
+- **Planifications :** sous le nom du projet, chaque planification affiche sa prochaine exécution et le résultat de la dernière, ou indique qu’elle est en cours, en échec, en pause ou non démarrée à l’heure. Les heartbeats affichent la prochaine heure, ou s’ils sont en pause ou en retard (Paseo 0.18.2 ou version ultérieure). Appuyez sur une planification en cours ou un heartbeat pour ouvrir son agent. Visible avec le groupement par projet, pour l’hôte sur lequel la vue s’exécute, lorsque le projet est déplié et hors recherche. Les planifications terminées ou dont le projet n’est pas dans la barre latérale n’apparaissent pas.
 - **Grouper par :** projet, statut ou libellé.
 - **Ordre :** par nom, dernière activité ou date de création, ou Manuel pour faire glisser les espaces de travail dans un ordre enregistré. En Manuel, Nouveaux espaces choisit où se placent ceux qui n’ont pas été déplacés.
 - **Limites :** affichez les quelques espaces de travail les plus récents par section de projet ou de libellé, et masquez ceux inactifs depuis un nombre de jours défini. Les autres restent derrière une ligne Afficher plus, le nombre dans l’en-tête reste le total, l’espace de travail ouvert s’affiche toujours, et la recherche ou les filtres ignorent les limites.
@@ -54,6 +55,7 @@ GroupDock est une vue de barre latérale où vous créez des groupes pour vos pr
 
 - Lit les espaces de travail, les projets, les agents et les hôtes de vos hôtes Paseo connectés, y compris les détails des pull requests, des vérifications et des services.
 - Lorsque les icônes de projet de Paseo sont activées, lit l’image de l’icône du projet sur l’hôte : celle importée dans les paramètres du projet de Paseo, ou un fichier d’icône dans le dossier du projet.
+- Lorsque Afficher les planifications est activé, lit les planifications avec la commande `paseo schedule` de l’hôte toutes les 30 secondes. Ne les modifie jamais.
 - Ne modifie un espace de travail (renommer, épingler, libellés, archiver) que lorsque vous choisissez cette action.
 - Les groupes, l’ordre des projets, les couleurs et icônes des en-têtes, les préférences d’affichage et l’ordre manuel des espaces de travail et des épinglés sont enregistrés dans les paramètres du plugin sur l’hôte Paseo et partagés par ses appareils.
 - Les filtres et l’état replié sont enregistrés sur chaque appareil.

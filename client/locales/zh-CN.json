@@ -45,6 +45,17 @@
     "archiving": "正在归档…",
     "untitledAgent": "未命名代理"
   },
+  "schedule": {
+    "next": "下次 {{time}}",
+    "last": "上次 {{time}}",
+    "lastSucceeded": "上次 {{time}} 成功",
+    "lastFailed": "上次 {{time}} 失败",
+    "running": "运行中",
+    "runningSince": "运行中，{{time}} 开始",
+    "paused": "已暂停",
+    "overdue": "{{time}} 未按时启动",
+    "a11y": "定时任务 {{name}}：{{state}}"
+  },
   "status": {
     "needs_input": "需要输入",
     "failed": "失败",
@@ -232,6 +243,7 @@
     "showBackground": "显示后台工作区",
     "showLastActivity": "显示最近活动",
     "showRunningAgents": "显示运行中的代理",
+    "showSchedules": "显示定时任务",
     "order": "排序",
     "manual": "手动",
     "newWorkspaces": "新工作区",

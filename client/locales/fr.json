@@ -45,6 +45,17 @@
     "archiving": "Archivage…",
     "untitledAgent": "Agent sans titre"
   },
+  "schedule": {
+    "next": "Prochaine {{time}}",
+    "last": "dernière {{time}}",
+    "lastSucceeded": "dernière {{time}} réussie",
+    "lastFailed": "Dernière {{time}} échouée",
+    "running": "En cours",
+    "runningSince": "En cours depuis {{time}}",
+    "paused": "En pause",
+    "overdue": "Non démarrée ({{time}})",
+    "a11y": "Planification {{name}} : {{state}}"
+  },
   "status": {
     "needs_input": "attend une saisie",
     "failed": "échec",
@@ -232,6 +243,7 @@
     "showBackground": "Afficher les espaces en arrière-plan",
     "showLastActivity": "Afficher la dernière activité",
     "showRunningAgents": "Afficher les agents en cours",
+    "showSchedules": "Afficher les planifications",
     "order": "Ordre",
     "manual": "Manuel",
     "newWorkspaces": "Nouveaux espaces",

@@ -180,6 +180,8 @@ export const displaySettings = defineSettings({
     showLastActivity: z.boolean().default(true),
     /** Show how many agents are running (sub-agents included) on line 1, before the last activity. */
     showRunningAgents: z.boolean().default(true),
+    /** Show the schedules and heartbeats of each project under its heading. */
+    showSchedules: z.boolean().default(true),
     textSize: z.enum(TEXT_SIZES).default("default"),
     rowHeight: z.enum(ROW_HEIGHTS).default("default"),
     indentation: z.enum(INDENTATIONS).default("small"),
