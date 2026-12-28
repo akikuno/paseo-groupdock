@@ -12,7 +12,8 @@ import { MenuItem } from "./workspace-actions";
 
 /** A workspace just created from a group's + button, waiting to be listed so its project can join the group. */
 export interface CreatedInGroup {
-  groupId: string;
+  /** Null when it was not created from a group. */
+  groupId: string | null;
   workspaceId: string;
   projectId: string | null;
 }
@@ -60,7 +61,7 @@ function FolderPicker({
   onCreated,
   theme,
 }: {
-  group: Group;
+  group: Group | null;
   /** Where browsing starts; null: the home folder. */
   start: string | null;
   onCreated(created: CreatedInGroup): void;
@@ -131,7 +132,7 @@ function FolderPicker({
     setError(null);
     try {
       const workspace = await paseo.workspaces.create({ source: { kind: "directory", path: current.path } });
-      onCreated({ groupId: group.id, workspaceId: workspace.id, projectId: workspace.projectId });
+      onCreated({ groupId: group?.id ?? null, workspaceId: workspace.id, projectId: workspace.projectId });
     } catch (failure) {
       setError(errorText(failure));
       setBusy(false);
@@ -159,7 +160,7 @@ function FolderPicker({
 
   return (
     <View style={{ gap: 6 }}>
-      <Caption text={t("groupAdd.folderHint", { name: group.name })} theme={theme} />
+      {group ? <Caption text={t("groupAdd.folderHint", { name: group.name })} theme={theme} /> : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10 }}>
         <TextInput
           value={draft}
@@ -273,6 +274,7 @@ function FolderPicker({
  */
 export function GroupAddModal({
   group,
+  open = group !== null,
   projects,
   onNewWorkspace,
   onCreated,
@@ -280,6 +282,8 @@ export function GroupAddModal({
   theme,
 }: {
   group: Group | null;
+  /** Pass it to open the dialog without a group, for any project. */
+  open?: boolean;
   /** The group's projects, its subgroups' included. */
   projects: readonly GroupAddProject[];
   onNewWorkspace(reference: ProjectRef): void;
@@ -289,18 +293,18 @@ export function GroupAddModal({
 }) {
   const t = useT();
   const [browsing, setBrowsing] = useState(false);
-  useEffect(() => setBrowsing(false), [group?.id]);
+  useEffect(() => setBrowsing(false), [group?.id, open]);
   const showFolders = browsing || projects.length === 0;
   return (
     <Modal
-      title={t("groupAdd.title", { name: group?.name ?? "" })}
-      open={group !== null}
+      title={group || !open ? t("groupAdd.title", { name: group?.name ?? "" }) : t("common.newWorkspace")}
+      open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
     >
       <Modal.Content contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 12, gap: 2 }}>
-        {group && !showFolders ? (
+        {open && !showFolders ? (
           <>
             <Caption text={t("groupAdd.pickProject")} theme={theme} />
             {projects.map((project) => (
@@ -319,11 +323,11 @@ export function GroupAddModal({
             <MenuItem label={t("groupAdd.newProject")} icon="FolderPlus" onPress={() => setBrowsing(true)} theme={theme} />
           </>
         ) : null}
-        {group && showFolders ? (
+        {open && showFolders ? (
           projects.length > 0 ? (
-            <FolderPickerBeside key={group.id} reference={projects[0].ref} group={group} onCreated={onCreated} theme={theme} />
+            <FolderPickerBeside key={group?.id ?? ""} reference={projects[0].ref} group={group} onCreated={onCreated} theme={theme} />
           ) : (
-            <FolderPicker key={group.id} start={null} group={group} onCreated={onCreated} theme={theme} />
+            <FolderPicker key={group?.id ?? ""} start={null} group={group} onCreated={onCreated} theme={theme} />
           )
         ) : null}
       </Modal.Content>

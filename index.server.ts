@@ -11,6 +11,7 @@ import { pinnedOrderSettings } from "./shared/pinned-order";
 import { projectIconRpc } from "./shared/project-icon";
 import { schedulesRpc } from "./shared/schedules";
 import { workspaceOrderSettings } from "./shared/workspace-order";
+import registerDashboard from "./server/dashboard/index";
 
 export default function contribute(server: PluginServerContext) {
   server.registerSettings(groupsSettings);
@@ -25,5 +26,5 @@ export default function contribute(server: PluginServerContext) {
   // Only newer Paseo versions have `server.host`.
   const { host } = server as { host?: { id: string } };
   server.handle(schedulesRpc, listSchedules(host?.id));
-  return () => {};
+  return registerDashboard(server);
 }

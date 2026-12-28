@@ -2,7 +2,7 @@ GroupDock is a sidebar view where you create groups for your projects, or group 
 
 ## Setup
 
-- Requires Paseo 0.16.0 or later on the daemon and the app.
+- Requires Paseo 0.22.4 or later on the daemon and the app.
 - After installing, choose **GroupDock** in **Settings > Sidebar**. Pick the default sidebar there to switch back.
 - Select the sliders button at the top of the view to open **Display preferences**. Change row fields, text size, row height, or indentation there.
 - **Zoom on this device**, also in Display preferences, scales the whole list from 50% to 200%. Each device keeps its own level.
@@ -20,7 +20,7 @@ GroupDock is a sidebar view where you create groups for your projects, or group 
 - **Collapse:** collapsed groups and projects show a count, plus a status dot when work needs attention or is running. Collapse all in the header folds or opens every section at once. Sections can also start collapsed.
 - **Open top workspace:** optional. A click on a project name opens its top workspace, and the chevron folds the project.
 - **Project icons:** optional. Project names show Paseo's own project icon, uploaded in Paseo's project settings or found in the repository, in place of the GroupDock icon. Projects without one keep their GroupDock icon.
-- **Schedules:** under its project's name, each schedule shows when it runs next and how the last run went, or that it is running, failed, paused, or did not start on time. Heartbeats show their next time, or that they are paused or late (Paseo 0.18.2 or later). Press a running schedule or a heartbeat to open its agent. Shown with Group by set to project, for the host the view runs on, while the project is unfolded and not searched. Schedules that have ended, or whose project is not in the sidebar, are left out.
+- **Schedules:** under its project's name, each schedule shows when it runs next and how the last run went, or that it is running, failed, paused, or did not start on time. Heartbeats show their next time, or that they are paused or late. Press a running schedule or a heartbeat to open its agent. Shown with Group by set to project, for the host the view runs on, while the project is unfolded and not searched. Schedules that have ended, or whose project is not in the sidebar, are left out.
 - **Group by:** project, status, or label.
 - **Order:** by name, last activity, or creation date, or Manual to drag workspaces into a saved order. In Manual, New workspaces picks where undragged ones sit.
 - **Caps:** show the newest few workspaces per project or label section, and hide ones untouched for a set number of days. The rest sit behind a Show more row, the header count stays the full one, the open workspace always shows, and searching or filtering ignores the caps.
@@ -54,11 +54,23 @@ GroupDock is a sidebar view where you create groups for your projects, or group 
 - **Group menu:** edit, new subgroup, move a subgroup to another group or make it a top-level group, collapse or expand all projects, and delete.
 - **Bulk archive:** archive many workspaces from a project at once, with quick picks for done, merged, and idle workspaces. Running, needs input, pinned, and currently open workspaces, and those with an open or draft PR, are unselected by default.
 
+## Cards
+
+Select **GroupDock** above the list in the sidebar to see every workspace as a card with its live conversation.
+
+- **Conversations:** read and answer agents in the cards, with Paseo's own message box and one tab per open conversation.
+- **Same order as the sidebar:** groups, stars, pins, and hidden items match, and changes go both ways. Drag a card by its title row, or by its grip on touch, to reorder workspaces and projects or move a project to another group.
+- **Find your place:** filter by state and group, search, choose any number of columns, or sort by last finished. That order changes only when you refresh it.
+- **Files:** in the web and desktop apps, a file link in a card opens beside the cards: HTML, PDF, images, Markdown, and text up to 30 MB. An arrow opens it in its workspace instead. A link to a folder lists its files. The file is read on the host only when you press its link. PDFs open in PDF Glide when that plugin (0.21.0 or later) runs on the host, otherwise in the browser's viewer.
+- **At a glance:** state, next scheduled run, context use, and weekly usage limits.
+- The cards are in English and Japanese. Other languages see them in English.
+
 ## Data access
 
 - Reads workspaces, projects, agents, and hosts from your connected Paseo hosts. This includes pull request, checks, and service details.
 - With Paseo project icons on, reads the project's icon image on the host: the one uploaded in Paseo's project settings, or an icon file in the project folder.
 - Reads schedules with the host's `paseo schedule` command, every 30 seconds while Show schedules is on, less often when there are none. It never changes them.
+- While the cards are open, reads weekly usage with the host's `paseo usage` command, next runs from Paseo's schedule files, and the time of each last reply from Paseo's database, read-only. Usage account names are not sent to the app.
 - Changes a workspace (rename, pin, labels, archive) only when you choose that action.
 - Groups, project order, heading colors and icons, display preferences, and manual workspace and Pinned order are saved in plugin settings on the Paseo host and shared by its devices.
 - Filters and collapsed state are saved on each device.

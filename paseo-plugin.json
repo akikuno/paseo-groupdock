@@ -41,6 +41,6 @@
     "assets/add-en.png"
   ],
   "requirements": {
-    "paseo": ">=0.16.0"
+    "paseo": ">=0.22.4"
   }
 }

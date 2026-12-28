@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Linking, Platform, type View, type ViewStyle } from "react-native";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -13,11 +13,12 @@ declare const window: {
   addEventListener(type: PointerEventName, listener: (event: PointerMove) => void, capture: boolean): void;
   removeEventListener(type: PointerEventName, listener: (event: PointerMove) => void, capture: boolean): void;
   open(url: string, target: string, features: string): unknown;
+  readonly document: { querySelector(selector: string): unknown };
   getComputedStyle(element: DomElement): { backgroundColor: string };
   addEventListener(type: "click", listener: (event: DomEvent) => void, capture: boolean): void;
   removeEventListener(type: "click", listener: (event: DomEvent) => void, capture: boolean): void;
-  addEventListener(type: "keydown", listener: (event: KeyEvent) => void): void;
-  removeEventListener(type: "keydown", listener: (event: KeyEvent) => void): void;
+  addEventListener(type: "keydown", listener: (event: KeyEvent) => void, capture?: boolean): void;
+  removeEventListener(type: "keydown", listener: (event: KeyEvent) => void, capture?: boolean): void;
 };
 interface DomEvent {
   stopPropagation(): void;
@@ -33,6 +34,7 @@ interface PointerMove {
 }
 interface KeyEvent {
   key: string;
+  defaultPrevented: boolean;
 }
 
 const IS_WEB = Platform.OS === "web";
@@ -40,16 +42,31 @@ const IS_WEB = Platform.OS === "web";
 /** A mouse or trackpad can hover here, whatever the window width. */
 export const CAN_HOVER = IS_WEB && window.matchMedia?.("(any-hover: hover)").matches === true;
 
-/** Web: run `onEscape` while `active`, so a popover or tooltip can be dismissed from the keyboard. */
+/** Web: run `onEscape` while `active`, so a popover or tooltip can be dismissed from the keyboard. Skipped when something inside used the key. */
 export function useEscapeKey(active: boolean, onEscape: () => void): void {
   useEffect(() => {
     if (!IS_WEB || !active) return;
     const onKey = (event: KeyEvent) => {
-      if (event.key === "Escape") onEscape();
+      if (event.key === "Escape" && !event.defaultPrevented) onEscape();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, onEscape]);
+}
+
+/** As `useEscapeKey`, for something that stays open behind dialogs: the key then belongs to the dialog. */
+export function useEscapeKeyBehindDialogs(active: boolean, onEscape: () => void): void {
+  // Looked up before the dialog handles the key, since it may be gone right after.
+  const dialog = useRef(false);
+  useEffect(() => {
+    if (!IS_WEB || !active) return;
+    const look = (event: KeyEvent) => {
+      if (event.key === "Escape") dialog.current = window.document.querySelector('[aria-modal="true"]') !== null;
+    };
+    window.addEventListener("keydown", look, true);
+    return () => window.removeEventListener("keydown", look, true);
+  }, [active]);
+  useEscapeKey(active, () => { if (!dialog.current) onEscape(); });
 }
 
 export async function openExternal(url: string): Promise<void> {
@@ -137,4 +154,117 @@ export function useSurfaceBehind(ref: RefObject<View | null>, theme: PluginTheme
 export function stickyStyle(top: number, background: string, zIndex: number): ViewStyle | undefined {
   if (!IS_WEB) return undefined;
   return { position: "sticky", top, zIndex, backgroundColor: background } as unknown as ViewStyle;
+}
+
+interface StyleNode {
+  textContent: string | null;
+  remove(): void;
+}
+interface Page {
+  createElement(tag: "style"): StyleNode;
+  head: { appendChild(node: StyleNode): void };
+}
+
+/**
+ * Paseo's header closes a plugin screen with a bare "×", which on Windows sits next to the window's own "×".
+ * No plugin API can label it, so a style shows words in its place, only above our own list. When Paseo renames
+ * these test IDs the rule stops matching and its "×" is back. Returns the cleanup.
+ */
+export function labelCloseButton(label: string, color: string): () => void {
+  const page = (globalThis as { document?: Page }).document;
+  if (!IS_WEB || !page) return () => {};
+  const close = `:has(> [data-testid="plugin-surface-body"] [data-testid="tile-grid"]) [data-testid="plugin-surface-close"]`;
+  const style = page.createElement("style");
+  style.textContent = `
+${close} { width: auto !important; padding: 0 8px !important; }
+${close} svg { display: none; }
+${close}::after { content: ${JSON.stringify(label)}; font: 13px system-ui, sans-serif; white-space: nowrap; color: ${color}; opacity: 0.8; }
+${close}:hover::after { opacity: 1; }
+`;
+  page.head.appendChild(style);
+  return () => style.remove();
+}
+
+/**
+ * Web: opens Paseo's own usage window by pressing its button in the sidebar's footer; plugins have no call for it.
+ * False when that button is not on screen (native, a closed sidebar, or the footer item is turned off).
+ */
+export function openHostUsage(): boolean {
+  if (!IS_WEB) return false;
+  const page = (globalThis as unknown as { document: { querySelector(selector: string): { click(): void; getClientRects(): { length: number } } | null } }).document;
+  const button = page.querySelector('[data-testid="sidebar-usage"]');
+  if (!button?.getClientRects().length) return false;
+  button.click();
+  return true;
+}
+
+interface LinkClick {
+  button: number;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  target: { closest?(selector: string): LinkElement | null } | null;
+  preventDefault(): void;
+  stopPropagation(): void;
+}
+interface LinkElement {
+  id: string;
+  getAttribute(name: string): string | null;
+  closest(selector: string): LinkElement | null;
+  getBoundingClientRect(): { left: number; width: number };
+}
+
+/** DOM id prefix of a card, followed by its workspace key. */
+export const CARD_ID = "groupdock-card:";
+
+/**
+ * Web: calls `open` for a plain click on a link in a card's conversation, before Paseo's own handler leaves this
+ * screen for the workspace. Plugins get no such event from the chat. `side` is the half of
+ * the list the card is in. `open` returns false to leave the click to Paseo.
+ * Native links keep Paseo's behaviour. Returns the cleanup.
+ */
+export function onCardLink(open: (href: string, card: string, side: "left" | "right") => boolean): () => void {
+  if (!IS_WEB) return () => {};
+  const page = globalThis as unknown as {
+    addEventListener(type: "click", listener: (event: LinkClick) => void, capture: boolean): void;
+    removeEventListener(type: "click", listener: (event: LinkClick) => void, capture: boolean): void;
+  };
+  const onClick = (event: LinkClick) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target?.closest?.("a[href]");
+    const card = link?.closest(`[id^="${CARD_ID}"]`);
+    const href = link?.getAttribute("href");
+    const list = card?.closest('[data-testid="tile-grid"]');
+    if (!card || !list || !href) return;
+    const middle = (element: LinkElement) => {
+      const { left, width } = element.getBoundingClientRect();
+      return left + width / 2;
+    };
+    const side = middle(card) > middle(list) ? "right" : "left";
+    if (!open(href, card.id.slice(CARD_ID.length), side)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  page.addEventListener("click", onClick, true);
+  return () => page.removeEventListener("click", onClick, true);
+}
+
+/** Web: an object URL for `bytes` while mounted; null on native and without bytes. */
+export function useBlobUrl(bytes: Uint8Array | null, type: string): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!IS_WEB || !bytes) return;
+    const page = globalThis as unknown as {
+      Blob: new (parts: Uint8Array[], options: { type: string }) => unknown;
+      URL: { createObjectURL(blob: unknown): string; revokeObjectURL(url: string): void };
+    };
+    const next = page.URL.createObjectURL(new page.Blob([bytes], { type }));
+    setUrl(next);
+    return () => {
+      setUrl(null);
+      page.URL.revokeObjectURL(next);
+    };
+  }, [bytes, type]);
+  return url;
 }

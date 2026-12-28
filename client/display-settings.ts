@@ -22,7 +22,7 @@ const NO_FILTERS: Filters = filtersSchema.parse(undefined);
 export function useDisplaySettings() {
   const state = useSettings(displaySettings);
   const device = useSettings(deviceDisplaySettings);
-  useCopyDeviceToHost(displaySettings, state, device);
+  const canWrite = useCopyDeviceToHost(displaySettings, state, device);
   const filters = device.status === "ready" ? device.values.filters : NO_FILTERS;
   const zoom = device.status === "ready" ? device.values.zoom : ZOOM_DEFAULT;
   const setZoom = useCallback(
@@ -34,10 +34,10 @@ export function useDisplaySettings() {
   );
   const update = useCallback(
     (patch: (values: DisplaySettings) => DisplaySettings): Promise<boolean> => {
-      if (state.status !== "ready") return Promise.resolve(false);
+      if (!canWrite || state.status !== "ready") return Promise.resolve(false);
       return state.save(patch(state.values), state.revision);
     },
-    [state],
+    [canWrite, state],
   );
   const setFieldPlacement = useCallback(
     (field: RowField, placement: FieldPlacement): Promise<boolean> =>

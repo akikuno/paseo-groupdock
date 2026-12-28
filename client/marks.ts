@@ -43,10 +43,10 @@ export function useMarks() {
     },
     [state, save],
   );
-  return useMemo(() => ({ has, toggle }), [has, toggle]);
+  return useMemo(() => ({ has, toggle, values, status: state.status }), [has, toggle, values, state.status]);
 }
 
 export type Marks = ReturnType<typeof useMarks>;
 
 /** The view's marks, shared with every heading and row so each does not read the settings itself. */
-export const MarksContext = createContext<Marks>({ has: () => false, toggle: () => Promise.resolve(false) });
+export const MarksContext = createContext<Marks>({ has: () => false, toggle: () => Promise.resolve(false), values: EMPTY_MARKS, status: "loading" });

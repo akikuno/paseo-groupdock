@@ -2,7 +2,7 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 
 ## Configuración
 
-- Requiere Paseo 0.16.0 o posterior en el daemon y en la app.
+- Requiere Paseo 0.22.4 o posterior en el daemon y en la app.
 - Después de instalarlo, elige **GroupDock** en **Ajustes > Barra lateral**. Elige ahí la barra lateral predeterminada para volver.
 - Selecciona el botón de controles deslizantes en la parte superior de la vista para abrir **Preferencias de vista**. Ahí puedes cambiar los campos de las filas, el tamaño de texto, el alto de fila o la sangría.
 - **Zoom en este dispositivo**, también en **Preferencias de vista**, cambia el tamaño de toda la lista del 50 % al 200 %. Cada dispositivo guarda su propio nivel.
@@ -20,7 +20,7 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 - **Contraer:** los grupos y proyectos contraídos muestran un recuento, y un punto de estado cuando algo requiere atención o está en curso. El botón Contraer todo del encabezado contrae o expande todas las secciones a la vez. Las secciones también pueden empezar contraídas.
 - **Abrir el primer espacio:** opcional. Un clic en el nombre de un proyecto abre su primer espacio de trabajo, y la flecha contrae el proyecto.
 - **Iconos de proyecto:** opcional. Los nombres de los proyectos muestran el icono del proyecto de Paseo, subido en los ajustes del proyecto de Paseo o encontrado en el repositorio, en lugar del icono de GroupDock. Los proyectos sin icono conservan su icono de GroupDock.
-- **Programaciones:** bajo el nombre del proyecto, cada programación muestra su próxima ejecución y el resultado de la última, o si está en curso, falló, está en pausa o no se inició a tiempo. Los heartbeats muestran la próxima hora, o si están en pausa o con retraso (Paseo 0.18.2 o posterior). Pulsa una programación en curso o un heartbeat para abrir su agente. Se muestran al agrupar por proyecto, para el host en el que se ejecuta la vista, con el proyecto desplegado y sin búsqueda activa. No aparecen las que ya terminaron ni aquellas cuyo proyecto no está en la barra lateral.
+- **Programaciones:** bajo el nombre del proyecto, cada programación muestra su próxima ejecución y el resultado de la última, o si está en curso, falló, está en pausa o no se inició a tiempo. Los heartbeats muestran la próxima hora, o si están en pausa o con retraso. Pulsa una programación en curso o un heartbeat para abrir su agente. Se muestran al agrupar por proyecto, para el host en el que se ejecuta la vista, con el proyecto desplegado y sin búsqueda activa. No aparecen las que ya terminaron ni aquellas cuyo proyecto no está en la barra lateral.
 - **Agrupar por:** proyecto, estado o etiqueta.
 - **Orden:** por nombre, última actividad o fecha de creación, o Manual para arrastrar los espacios de trabajo a un orden guardado. En Manual, Espacios nuevos elige dónde quedan los que no se han arrastrado.
 - **Límites:** muestra los pocos espacios de trabajo más recientes de cada sección de proyecto o etiqueta, y oculta los que llevan sin tocarse un número de días fijado. El resto queda tras una fila Mostrar más, el recuento del encabezado sigue siendo el total, el espacio de trabajo abierto siempre se muestra, y la búsqueda o los filtros ignoran los límites.
@@ -54,11 +54,23 @@ GroupDock es una vista de barra lateral en la que creas grupos para tus proyecto
 - **Menú del grupo:** editar, nuevo subgrupo, mover un subgrupo a otro grupo o convertirlo en grupo principal, contraer o expandir todos los proyectos y eliminar.
 - **Archivado en bloque:** archiva a la vez muchos espacios de trabajo de un proyecto, con selecciones rápidas para los listos, fusionados e inactivos. Los espacios de trabajo en curso, que requieren entrada, fijados o abiertos en ese momento, y los que tienen un pull request abierto o en borrador, no se seleccionan por defecto.
 
+## Tarjetas
+
+Selecciona **GroupDock** encima de la lista de la barra lateral para ver todos los espacios de trabajo como tarjetas con su conversación en vivo.
+
+- **Conversaciones:** lee y responde a los agentes en las tarjetas, con el cuadro de mensajes de Paseo y una pestaña por conversación abierta.
+- **Mismo orden que la barra lateral:** grupos, estrellas, fijados y ocultos coinciden, y los cambios van en ambos sentidos. Arrastra una tarjeta por su título, o por su agarre en pantallas táctiles, para reordenar espacios de trabajo y proyectos o mover un proyecto a otro grupo.
+- **Encontrar:** filtra por estado y grupo, busca, elige cualquier número de columnas u ordena por última finalización. Ese orden solo cambia al actualizarlo.
+- **Archivos:** en la web y en la app de escritorio, un enlace a un archivo se abre junto a las tarjetas: HTML, PDF, imágenes, Markdown y texto de hasta 30 MB. Una flecha lo abre en su espacio de trabajo. Un enlace a una carpeta muestra sus archivos. El archivo se lee en el host solo al pulsar su enlace. Los PDF se abren con PDF Glide si ese plugin (0.21.0 o posterior) está activo en el host; si no, con el visor del navegador.
+- **De un vistazo:** estado, próxima ejecución programada, uso del contexto y límites de uso semanales.
+- Las tarjetas están en inglés y japonés. En los demás idiomas se muestran en inglés.
+
 ## Acceso a datos
 
 - Lee espacios de trabajo, proyectos, agentes y hosts de tus hosts de Paseo conectados, incluidos los detalles de pull requests, comprobaciones y servicios.
 - Con los iconos de proyecto de Paseo activados, lee la imagen del icono del proyecto en el host: la subida en los ajustes del proyecto de Paseo o un archivo de icono en la carpeta del proyecto.
 - Con Mostrar programaciones activado, lee las programaciones con el comando `paseo schedule` del host cada 30 segundos. Nunca las cambia.
+- Mientras las tarjetas están abiertas, lee el uso semanal con el comando `paseo usage` del host, las próximas ejecuciones en los archivos de programación de Paseo y la hora de la última respuesta en la base de datos de Paseo, en modo de solo lectura. Los nombres de las cuentas de uso no se envían a la app.
 - Solo cambia un espacio de trabajo (renombrar, fijar, etiquetas, archivar) cuando eliges esa acción.
 - Los grupos, el orden de los proyectos, los colores e iconos de los encabezados, las preferencias de vista y el orden manual de los espacios de trabajo y de los fijados se guardan en los ajustes del plugin en el host de Paseo y los comparten sus dispositivos.
 - Los filtros y el estado contraído se guardan en cada dispositivo.

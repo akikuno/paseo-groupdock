@@ -114,7 +114,7 @@ export function useProjectSchedules(enabled: boolean): ReadonlyMap<string, reado
     where: (project: PluginProjectSnapshot) => schedules.length > 0 && (hostId === null || project.hostId === hostId),
     groupBy: (project) => project.rootPath,
   });
-  const workspaces = useWorkspaces({ where: () => schedules.length > 0, groupBy: (workspace) => workspace.project.key });
+  const workspaces = useWorkspaces({ where: () => schedules.length > 0, groupBy: (workspace) => workspace.project?.key ?? [] });
   return useMemo(() => {
     const byProject = new Map<string, ScheduleItem[]>();
     if (schedules.length === 0) return byProject;

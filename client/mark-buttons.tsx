@@ -10,7 +10,7 @@ import { CAN_HOVER } from "./web";
 import { MenuItem } from "./workspace-actions";
 
 /** Star color, on every theme. */
-const STAR_COLOR = "#eab308";
+export const STAR_COLOR = "#eab308";
 
 export function MarkIcon({ icon, color, size }: { icon: string; color: string; size: number }) {
   if (icon === "★" || icon === "📌") {

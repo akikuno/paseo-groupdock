@@ -1,0 +1,842 @@
+import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
+import {AppState, Pressable, ScrollView, Text, View, type FlatList as NativeFlatList} from "react-native";
+import {CARD_ID,labelCloseButton,onCardLink,openHostUsage} from "../web";
+import {GroupEditorModal} from "../group-editor";
+import {WorkspaceActionsModal} from "../workspace-actions";
+import {matchesSearch,normalizeQuery} from "../../shared/filters";
+import {NewInProject,NewWorkspace} from "./create";
+import {SearchField} from "./search";
+import {UsageModal,meterColor} from "./usage";
+import {FilePane,type OpenFile} from "./file-pane";
+import {parseFileLink} from "./file-link";
+import {DragLabel,DropBar,useCardDrag} from "./drag";
+import {useLocale,useT} from "../i18n";
+import {STAR_COLOR} from "../mark-buttons";
+import {useSaveOrTell} from "../marks";
+import {useAgent, useAgents, useHosts, useWorkspaces, useWorkspace, usePaseo, type PluginClientContext,type ProjectRef,
+  type PluginScreenProps, type PluginSidebarItemProps} from "@getpaseo/plugin/client";
+import {AgentChat, FlatList, Icon, Modal, TextInput, ComposerPill, SidebarRow, useToast} from "@getpaseo/plugin/client/ui";
+import {rank, percent, statusFilter, statusLabel} from "./status";
+import {useRpc,useSettings,useSubscription} from "@getpaseo/plugin/client";
+import {defineSettings} from "@getpaseo/plugin";
+import {z} from "zod";
+import {useQuery} from "@tanstack/react-query";
+import {weeklyUsage} from "../../shared/dashboard/usage";
+import {isMainConversation,tabStore} from "./tabs";
+import {createChatQueue} from "./chat-queue";
+import {completions,summaries} from "../../shared/dashboard/summary";
+import {upcoming} from "../../shared/dashboard/schedules";
+
+function subscribeToAppState(notify:()=>void){
+  const subscription=AppState.addEventListener("change",notify);
+  return ()=>subscription.remove();
+}
+function useForeground(){
+  return useSyncExternalStore(subscribeToAppState,()=>AppState.currentState!=="background");
+}
+import {useGroupDock} from "./groupdock";
+import {SORTERS,byPinnedAt} from "../../shared/workspace-sort";
+import type {ViewProps} from "react-native";
+import {categoriesInOrder,freezeOrder,planMove,positions,hiddenKeys,groupColor,categoryFor,workspaceRows} from "./order";
+import type {Order} from "../../shared/dashboard/order";
+type Ref = Exclude<Parameters<typeof useAgent>[0],string>;
+const layoutSettings=defineSettings({id:"tile-layout",scope:"device",version:1,
+  schema:z.object({columns:z.number().int().min(1).optional(),hiddenTabs:z.array(z.string()).optional(),
+    aliases:z.record(z.string(),z.string()).optional()})});
+
+type WorkspaceRef=Exclude<Parameters<typeof useWorkspace>[0],string>;
+type Colors=PluginScreenProps["theme"]["colors"];
+const filters=[
+  {id:0,label:"cards.all",detail:"cards.allStates"},{id:2,label:"cards.working"},{id:1,label:"cards.error"},
+  {id:3,label:"cards.idle",detail:"cards.idleDetail"}
+] as const;
+// A failing host chat should not take down the other workspaces.
+class ChatBoundary extends React.Component<{children:React.ReactNode,c:Colors,message:string},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true}}
+  render(){
+    if(!this.state.failed) return this.props.children;
+    return <Text style={{padding:16,color:this.props.c.foregroundMuted}}>
+      {this.props.message}
+    </Text>;
+  }
+}
+type ChatQueue=ReturnType<typeof createChatQueue>;
+// Everything of a card around its conversation, with the paddings of the grid.
+const CARD_CHROME=130;
+const viewability={itemVisiblePercentThreshold:1};
+const composer={controls:"all"} as const;
+const DeferredChat=React.memo(function DeferredChat({queue,row,index,hostId,agentId,muted}:{
+  queue:ChatQueue,row:number,index:number,hostId:string,agentId:string,muted:string
+}){
+  const t=useT();
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    if(!ready) return queue.enqueue(row,index,()=>setReady(true));
+  },[ready,queue,row,index]);
+  // Once loaded, keep the live composer mounted while its card is mounted.
+  if(ready) return <AgentChat hostId={hostId} agentId={agentId} composer={composer}/>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={t("cards.loadFirst")}
+    onPress={()=>setReady(true)} style={{flex:1,alignItems:"center",justifyContent:"center"}}>
+    <Text style={{color:muted,fontSize:13}}>{t("cards.loadingChat")}</Text>
+  </Pressable>;
+});
+
+type Prefs=z.output<typeof layoutSettings.schema>;
+type Controls={
+  queue:ChatQueue,row:number,index:number,starred:boolean,projectStarred:boolean,
+  toggleStar:()=>void,setPinned:(on:boolean)=>void,drag:{row:ViewProps,grip:React.ReactNode},
+  usage:number|null,completed?:number,prefs:Prefs,editTab:(ref:Ref,title:string)=>void,
+  toggleCard:()=>void, hidden:boolean, touch:boolean, chatHeight:number, workspaceMenu:()=>void, engage:()=>void
+};
+function Option({item,current,pick,c,controls}:{item:Ref,current:boolean,pick:(r:Ref)=>void,c:Colors,controls:Controls}){
+  const t=useT();
+  const agent=useAgent(item);
+  const last=useRef(0);
+  const title=agent?.title||item.id;
+  const shown=controls.prefs.aliases?.[item.key]||title;
+  const open=()=>controls.editTab(item,title);
+  const context={onContextMenu:(event:{preventDefault:()=>void})=>{event.preventDefault();open()}};
+  const hidden=controls.prefs.hiddenTabs?.includes(item.key);
+  return <Pressable {...context} accessibilityRole="button" accessibilityState={{selected:current}}
+    onLongPress={open} onPress={()=>{
+      const now=Date.now();
+      if(hidden || now-last.current<400){last.current=0;open();return}
+      last.current=now;pick(item);
+    }}
+    style={{maxWidth:185,paddingHorizontal:8,justifyContent:"center",height:controls.touch?42:30,borderBottomWidth:2,borderBottomColor:current?c.foreground:c.border}}>
+    <Text numberOfLines={1} style={{fontSize:13,color:current?c.foreground:c.foregroundMuted,fontWeight:current?"600":"400"}}>
+      {hidden?t("cards.hiddenTab",{name:shown}):shown}
+    </Text>
+  </Pressable>;
+}
+function IconButton({name,label,press,touch,c}:{name:string,label:string,press:()=>void,touch:boolean,c:Colors}){
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press}
+    style={{width:touch?40:28,height:touch?42:28,alignItems:"center",justifyContent:"center"}}>
+    <Icon name={name} size={touch?18:15} color={c.foregroundMuted}/>
+  </Pressable>;
+}
+// Same signs as in the sidebar: an outline while off, a coloured star or pin on a chip while on.
+function MarkButton({kind,on,press,touch,c}:{kind:"star"|"pin",on:boolean,press:()=>void,touch:boolean,c:Colors}){
+  const t=useT();
+  const label=kind==="star"?(on?t("cards.starOff"):t("cards.starOn")):on?t("cards.pinOff"):t("cards.pinOn");
+  return <Pressable testID={`card-${kind}${on?"-on":""}`} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:on}} onPress={press}
+    style={{width:touch?34:26,height:touch?34:24,borderRadius:6,alignItems:"center",justifyContent:"center",backgroundColor:on?c.surface2:"transparent"}}>
+    {on?<Text style={{color:STAR_COLOR,fontSize:kind==="star"?(touch?19:16):touch?15:12}}>{kind==="star"?"★":"📌"}</Text>
+      :<Icon name={kind==="star"?"Star":"Pin"} size={14} color={c.foregroundMuted}/>}
+  </Pressable>;
+}
+// One line for every card: project › workspace (the tabs below name the conversation), status, open and hide.
+function CardTitle({controls,c,name,pinned,project,open,openLabel,children}:{
+  controls:Controls,c:Colors,name?:string|null,pinned:boolean,project?:string|null,open?:()=>void,openLabel:string,children?:React.ReactNode
+}){
+  const t=useT();
+  const {touch}=controls;
+  const {row,grip}=controls.drag;
+  // A phone has no room for buttons that are off; the menu behind the name sets them there.
+  const mark=(kind:"star"|"pin",on:boolean,press:()=>void)=>(on||!touch) && <MarkButton kind={kind} on={on} press={press} touch={touch} c={c}/>;
+  // The star stands before the whole address, so it also shows the project's. That one covers other cards too: the menu switches it.
+  const byProject=controls.projectStarred;
+  return <View testID="card-title" {...row} style={[{flexDirection:"row",alignItems:"center",gap:touch?4:6},row.style]}>
+    {grip}
+    <View style={{flexDirection:"row",gap:2}}>
+      {mark("star",controls.starred||byProject,byProject?controls.workspaceMenu:controls.toggleStar)}
+      {mark("pin",pinned,()=>controls.setPinned(!pinned))}
+    </View>
+    {!!project && project!==name && <Text testID="card-project" numberOfLines={1} style={{flexShrink:3,minWidth:0,color:c.foregroundMuted,fontSize:13}}>{project} ›</Text>}
+    <Pressable accessibilityRole="button" accessibilityLabel={t("cards.manageWorkspace")} onPress={controls.workspaceMenu}
+      style={{flexShrink:1,flexDirection:"row",gap:3,height:touch?42:28,alignItems:"center"}}>
+      <Text numberOfLines={1} style={{flexShrink:1,color:c.foreground,fontSize:15,fontWeight:"700"}}>{name}</Text>
+      <Icon name="ChevronDown" size={14} color={c.foregroundMuted}/>
+    </Pressable>
+    <View style={{flex:1}}/>
+    {children}
+    <View style={{flexDirection:"row"}}>
+      {open && <IconButton name="ArrowUpRight" label={openLabel} press={open} touch={touch} c={c}/>}
+      <IconButton name={controls.hidden?"Eye":"EyeOff"} label={controls.hidden?t("cards.showCard"):t("cards.hideCard")}
+        press={controls.toggleCard} touch={touch} c={c}/>
+    </View>
+  </View>;
+}
+function EmptyWorkspace({item,c,navigation,controls}:{
+  item:WorkspaceRef,c:Colors,navigation:PluginScreenProps["navigation"],controls:Controls
+}){
+  const t=useT();
+  const w=useWorkspace(item);
+  return <CardTitle controls={controls} c={c} name={w?.title||w?.name} pinned={!!w?.pinnedAt} project={w?.projectDisplayName}
+    openLabel={t("cards.openWorkspace")} open={navigation && (()=>navigation.openWorkspace({workspaceId:item.id,serverId:item.hostId}))}/>;
+}
+const shortTime=(time:number,locale:string)=>
+  new Date(time).toLocaleString(locale,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+function Card({controls,sessions,pick,target,navigation,next,c,groups}:{
+  controls:Controls,sessions:readonly Ref[],pick:(r:Ref)=>void,groups?:Order["groups"],
+  c:Colors,target:Ref,navigation:PluginScreenProps["navigation"],next?:number
+}) {
+  const t=useT();
+  const locale=useLocale();
+  const a = useAgent(target);
+  const w = useWorkspace(a?.workspace ?? "");
+  const usage=controls.usage;
+  if (!a) return null;
+  const i = rank(a,next);
+  const muted=c.foregroundMuted;
+  const color = i===0 ? c.statusWarning : i===1 ? c.statusDanger :
+    i===2 || i===3 ? c.accent : muted;
+  const filled = i<=2 || i===4;
+  const category=categoryFor(groups,w?.project?.key,muted);
+  const project = w?.projectDisplayName || w?.name || a.cwd.split(/[\\/]/).pop();
+  const workspaceName=w?.title||w?.name;
+  const address=project && workspaceName && project!==workspaceName
+    ?project+" › "+workspaceName:workspaceName||project;
+  const {touch}=controls;
+  return <View style={{flexGrow:1,minWidth:0,backgroundColor:c.surface0,
+    borderRadius:6,paddingHorizontal:10,paddingVertical:6,gap:4,borderWidth:category?.color?2:1,borderColor:category?.color??c.border}}>
+    <CardTitle controls={controls} c={c} name={workspaceName||project} pinned={!!w?.pinnedAt}
+      project={project} openLabel={t("cards.openSession")} open={navigation && (()=>navigation.openAgent({agentId:a.id,serverId:a.hostId}))}>
+      <View style={{flexShrink:1,minWidth:8,flexDirection:"row",alignItems:"center",gap:5}}>
+        <View style={{width:8,height:8,borderRadius:4,borderWidth:1.5,borderColor:color,backgroundColor:filled?color:"transparent"}}/>
+        <Text numberOfLines={1} style={{flexShrink:1,minWidth:0,color:i>=5?muted:c.foreground,fontSize:13,fontWeight:"600"}}>{t(statusLabel(i))}</Text>
+      </View>
+    </CardTitle>
+    <View testID="card-tabs" style={{flexDirection:"row",alignItems:"center",gap:8}}>
+      <ScrollView horizontal nestedScrollEnabled keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
+        style={{height:touch?42:30,flex:1}}>
+        {sessions.map(r=><Option controls={controls} key={r.key} item={r} current={r.key===target.key} c={c} pick={pick}/>)}
+      </ScrollView>
+      {!!(next||controls.completed) && <Text numberOfLines={1} style={{flexShrink:1,color:muted,fontSize:12}}>
+        {next?t("cards.next",{time:shortTime(next,locale)}):t("cards.finished",{time:shortTime(controls.completed!,locale)})}
+      </Text>}
+      {usage!=null && <View accessible accessibilityLabel={t("cards.context",{percent:usage})} style={{flexDirection:"row",alignItems:"center",gap:5}}>
+        <View style={{width:36,height:4,borderRadius:2,backgroundColor:c.surface2}}>
+          <View style={{height:4,borderRadius:2,width:`${Math.min(100,usage)}%`,backgroundColor:usage>=85?c.statusWarning:muted}}/>
+        </View>
+        <Text style={{color:muted,fontSize:12}}>{usage}%</Text>
+      </View>}
+      <IconButton name="Ellipsis" label={t("cards.manageTab")} press={()=>controls.editTab(target,a.title||a.id)} touch={touch} c={c}/>
+    </View>
+    {/* Keep the host composer in the screen's provider tree. It owns IME,
+        draft, dictation and sending. Native keyboard translation needs room. */}
+    <View onTouchStart={controls.engage} onPointerDown={controls.engage}
+      style={{height:controls.chatHeight,flexShrink:0,overflow:"hidden",backgroundColor:c.surface0,
+        borderTopWidth:1,borderColor:c.border}}>
+      <ChatBoundary key={target.key} c={c} message={t("cards.chatFailed")}>
+        <DeferredChat queue={controls.queue} row={controls.row} index={controls.index} hostId={target.hostId} agentId={target.id} muted={muted}/>
+      </ChatBoundary>
+    </View>
+    <View style={{flexDirection:"row",alignItems:"center",gap:6}}>
+      <Text numberOfLines={1} style={{flexShrink:1,maxWidth:"60%",fontSize:12,fontWeight:"600",color:c.foreground}}>{address}</Text>
+      <Text numberOfLines={1} style={{flex:1,fontSize:12,color:muted}}>› {controls.prefs.aliases?.[target.key]||a.title||a.id}</Text>
+    </View>
+  </View>;
+}
+
+/** Resolves a pressed link against its workspace's directory, on the side away from its card. */
+function LinkedFile({link,open}:{link:{ref:WorkspaceRef,href:string,side:"left"|"right"},open:(file:OpenFile|null)=>void}){
+  const w=useWorkspace(link.ref);
+  const directory=w?.directory;
+  useEffect(()=>{
+    const parsed=parseFileLink(link.href);
+    open(parsed&&{...parsed,workspaceId:link.ref.id,directory:directory??"",side:link.side==="right"?"left":"right"});
+  },[link,directory]);
+  return null;
+}
+
+function HeldLabel({item,...rest}:{item:WorkspaceRef}&Omit<React.ComponentProps<typeof DragLabel>,"name">){
+  const w=useWorkspace(item);
+  return <DragLabel {...rest} name={w?.title||w?.name||""}/>;
+}
+
+function WorkspaceActions({item,c,close,dock,more,create}:{
+  item:WorkspaceRef,c:Colors,close:()=>void,dock:ReturnType<typeof useGroupDock>,more:()=>void,create:(project:ProjectRef)=>void
+}){
+  const t=useT();
+  const w=useWorkspace(item);
+  const api=usePaseo();
+  const initial=useRef(w?.title??w?.name??"");
+  const name=useRef(initial.current);
+  const busy=useRef(false);
+  const [pending,setPending]=useState(false);
+  const [failed,setFailed]=useState(false);
+  type Action="title"|"pin"|"star"|"projectStar"|{group:string|null};
+  const project=w?.project?.key;
+  const current=project?dock.data.groups.membership[project]??null:null;
+  async function save(action:Action){
+    if(!w||busy.current)return;
+    busy.current=true;
+    setPending(true);setFailed(false);
+    try{
+      const handle=api.workspaces.ref(item);
+      if(action==="pin")await handle.setPinned(!w.pinnedAt);
+      else if(action==="title")await handle.setTitle(name.current.trim()||null);
+      else {
+        const ok=action==="star"?await dock.marks.toggle("starred","workspaces",item.key)
+          :project && (action==="projectStar"?await dock.marks.toggle("starred","projects",project)
+            :await dock.moveProject(project,action.group));
+        if(!ok)throw new Error("GroupDock update failed");
+      }
+      close();
+    }catch{
+      setFailed(true);setPending(false);busy.current=false;
+    }
+  }
+  const button=(label:string,action:Action|(()=>void))=>
+    <Pressable accessibilityRole="button" disabled={pending||!w} onPress={()=>typeof action==="function"?action():save(action)}
+      style={{padding:14,backgroundColor:c.surface2,borderRadius:6}}>
+      <Text style={{color:c.foreground}}>{label}</Text>
+    </Pressable>;
+  return <Modal open title={t("cards.manageWorkspace")} onOpenChange={open=>{if(!open&&!busy.current)close()}}>
+    <Modal.Content>
+      <Text style={{color:c.foregroundMuted}}>{t("cards.alsoSidebar")}</Text>
+      <TextInput defaultValue={initial.current} onChangeText={text=>{name.current=text}}
+        editable={!pending} placeholder={t("cards.emptyRestores")} accessibilityLabel={t("cards.workspaceName")}
+        style={{color:c.foreground,fontSize:17,borderWidth:1,borderColor:c.border,padding:12,borderRadius:8,minHeight:48}}/>
+      {button(t("cards.saveName"),"title")}
+      {button(w?.pinnedAt?t("cards.pinOff"):t("cards.pinOn"),"pin")}
+      {button(dock.marks.has("starred","workspaces",item.key)?t("cards.workspaceStarOff"):t("cards.workspaceStarOn"),"star")}
+      {button(t("cards.moreActions"),more)}
+      {project && <>
+        <Text style={{fontWeight:"600",color:c.foreground}}>{t("cards.wholeProject",{name:w?.projectDisplayName??""})}</Text>
+        {w?.project && button(t("cards.newInProject"),()=>create(w.project!))}
+        {button(dock.marks.has("starred","projects",project)?t("cards.projectStarOff"):t("cards.projectStarOn"),"projectStar")}
+        <Text style={{color:c.foregroundMuted}}>{t("cards.moveProjectTo")}</Text>
+        <View style={{flexDirection:"row",gap:8,flexWrap:"wrap"}}>
+          {categoriesInOrder(dock.data).map(g=>
+            <Pressable key={g.id} accessibilityRole="button" accessibilityState={{selected:current===g.id}}
+              disabled={pending||current===g.id} onPress={()=>save({group:g.id})}
+              style={{padding:12,borderBottomWidth:3,borderBottomColor:groupColor(dock.data.groups.groups,g,c.foregroundMuted)}}>
+              <Text style={{color:c.foreground}}>{current===g.id?"✓ ":""}{g.name}</Text>
+            </Pressable>)}
+          {current && button(t("cards.leaveGroup"),{group:null})}
+        </View>
+      </>}
+      {(failed||!w)&&<Text style={{color:c.statusDanger}}>{t("cards.updateFailed")}</Text>}
+    </Modal.Content>
+  </Modal>;
+}
+
+function WeeklyUsage({hostId,host,c}:{hostId:string,host:string,c:Colors}){
+  const t=useT();
+  const [open,setOpen]=useState(false);
+  const active=useForeground();
+  const load=useRpc(weeklyUsage);
+  const query=useQuery({queryKey:["agent-dashboard","weekly",hostId],queryFn:()=>load({}),
+    staleTime:60000,enabled:active,refetchInterval:active?60000:false,retry:false});
+  if(!query.data?.length) return <Text style={{fontSize:12,color:c.foregroundMuted}}>
+    {query.isPending?t("cards.usageLoading"):t("cards.usageUnknown")}
+  </Text>;
+  // The same details as the sidebar's usage button, which only the web and desktop app can press from here.
+  return <><Pressable testID="usage-open" accessibilityRole="button" accessibilityLabel={t("cards.usageDetails")} onPress={()=>{if(!openHostUsage())setOpen(true)}}
+    style={{flexDirection:"row",flexShrink:1,alignSelf:"stretch",alignItems:"center",gap:8}}>
+    <Text accessibilityLabel={t("cards.usageWeekly")} style={{fontSize:12,color:c.foregroundMuted}}>{t("cards.weekly")}</Text>
+    {query.data.map(({label,percent,retained})=>
+      <View key={label} style={{flexDirection:"row",alignItems:"center",gap:4}}>
+        <Text style={{color:c.foregroundMuted,fontSize:12}}>{label}</Text>
+        <View style={{height:4,width:24,borderRadius:2,backgroundColor:c.surface2}}>
+          <View style={{height:4,width:`${percent}%`,borderRadius:2,
+            backgroundColor:meterColor(percent,c)}}/>
+        </View>
+        <Text style={{color:c.foreground,fontSize:12,fontWeight:"600"}}>{percent}%{retained||query.isError?t("cards.last"):""}</Text>
+      </View>)}
+  </Pressable>
+  {open && <UsageModal meters={query.data} host={host} c={c} close={()=>setOpen(false)}/>}</>;
+}
+
+function ColumnPicker({columns,apply,touch,c}:{columns:number,apply:(n:number)=>void,touch:boolean,c:Colors}){
+  const t=useT();
+  const [draft,setDraft]=useState(String(columns));
+  useEffect(()=>setDraft(String(columns)),[columns]);
+  // Pressing − or ＋ blurs the field first. Applying the draft then would
+  // rebuild the grid under the pointer and lose the press.
+  const pressing=useRef(false);
+  const value=draft.trim().normalize("NFKC");
+  const count=/^[0-9]+$/.test(value)?Number(value):0;
+  const valid=Number.isSafeInteger(count)&&count>0;
+  const step=(d:number)=>{
+    pressing.current=false;
+    const n=(valid?count:columns)+d;
+    if(n<1||!Number.isSafeInteger(n))return;
+    setDraft(String(n));
+    apply(n);
+  };
+  const commit=()=>{
+    setDraft(String(valid?count:columns));
+    if(valid&&count!==columns)apply(count);
+  };
+  const button=(label:string,name:string,disabled:boolean,onPress:()=>void)=>
+    <Pressable accessibilityRole="button" accessibilityLabel={name} disabled={disabled}
+      onPointerDown={()=>{pressing.current=!disabled}} onPress={onPress} style={{width:touch?40:26,height:touch?40:28,justifyContent:"center",alignItems:"center"}}>
+      <Text style={{color:disabled?c.foregroundMuted:c.foreground,fontWeight:"600"}}>{label}</Text>
+    </Pressable>;
+  return <View style={{flexDirection:"row",alignItems:"center",backgroundColor:c.surface2,borderRadius:6}}>
+    {button("−",t("cards.fewerColumns"),(valid?count:columns)<=1,()=>step(-1))}
+    <TextInput accessibilityLabel={t("cards.columnCount")} value={draft} onChangeText={setDraft}
+      keyboardType="number-pad" selectTextOnFocus returnKeyType="done" onSubmitEditing={commit}
+      onFocus={()=>{pressing.current=false}} onBlur={()=>{if(!pressing.current)commit()}}
+      style={{color:c.foreground,backgroundColor:c.surface0,borderWidth:1,borderColor:valid?c.border:c.statusDanger,
+        borderRadius:4,height:touch?36:24,width:touch?44:32,padding:0,fontSize:touch?16:13,textAlign:"center"}}/>
+    <Text style={{color:c.foreground,fontSize:12,marginLeft:4}}>{t("cards.columns")}</Text>
+    {button("＋",t("cards.moreColumns"),false,()=>step(1))}
+  </View>;
+}
+
+function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {client:PluginClientContext}) {
+  const t=useT();
+  const settings=useSettings(layoutSettings);
+  const [chosen,choose]=useState<number|null>(null);
+  const [saveError,setSaveError]=useState(false);
+  const columns=chosen??(settings.status==="ready"?settings.values.columns:undefined)??(layout.compact?1:3);
+  const saving=useRef(false);
+  const [saves,setSaves]=useState(0);
+  const prefs:Prefs=settings.status==="ready"?settings.values:{};
+  const [manage,setManage]=useState(false);
+  const [dialog,setDialog]=useState<{ref:Ref,title:string}|null>(null);
+  const name=useRef("");
+  const [managing,setManaging]=useState<WorkspaceRef|null>(null);
+  const [more,setMore]=useState<WorkspaceRef|null>(null);
+  const [creating,setCreating]=useState(false);
+  const [creatingIn,setCreatingIn]=useState<ProjectRef|null>(null);
+  const [addingGroup,setAddingGroup]=useState(false);
+  const [query,setQuery]=useState("");
+  // A file linked in a card opens beside the cards; Paseo itself would leave this screen for the workspace.
+  const [file,setFile]=useState<OpenFile|null>(null);
+  const [linked,setLinked]=useState<{ref:WorkspaceRef,href:string,side:"left"|"right"}|null>(null);
+  const cardRefs=useRef(new Map<string,WorkspaceRef>());
+  useEffect(()=>onCardLink((href,card,side)=>{
+    const ref=cardRefs.current.get(card);
+    // Files are read by this screen's host.
+    if(!ref||ref.hostId!==host.id||!parseFileLink(href))return false;
+    setLinked({ref,href,side});
+    return true;
+  }),[host.id]);
+  const search=normalizeQuery(query);
+  useEffect(()=>labelCloseButton(t("cards.close"),theme.colors.foreground),[t,theme.colors.foreground]);
+  async function save(change:Partial<Prefs>){
+    if(saving.current || settings.status!=="ready"){setSaveError(true);return false}
+    saving.current=true;
+    try {
+      const ok=await settings.save({...prefs,...change},settings.revision);
+      setSaveError(!ok);
+      return ok;
+    } catch {setSaveError(true);return false}
+    finally {saving.current=false;setSaves(n=>n+1)}
+  }
+  // Show a new column count at once. Save the latest one when no other save is
+  // running, once per settings revision so a failing save does not repeat.
+  const revision=settings.status==="ready"?settings.revision:undefined;
+  const tried=useRef("");
+  useEffect(()=>{
+    if(chosen===null||settings.status!=="ready"||saving.current||settings.values.columns===chosen)return;
+    const attempt=JSON.stringify([chosen,revision]);
+    if(tried.current===attempt)return;
+    tried.current=attempt;
+    void save({columns:chosen});
+  },[chosen,revision,saves,settings.status]);
+  const toggle=(keys:string[]=[],key:string)=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key];
+  const mobile=layout.platform==="ios"||layout.platform==="android";
+  const touch=mobile||layout.compact;
+  const c=theme.colors;
+  const muted=c.foregroundMuted;
+  const order=useGroupDock();
+  const {display,marks}=order.data;
+  const groups=useWorkspaces({
+    where:w=>display.showBackground||!w.background,
+    orderBy:SORTERS[display.sort],
+    groupBy:w=>({key:w.project?.key??w.ref.key,title:w.projectDisplayName??w.name})
+  });
+  const pins=useWorkspaces({where:w=>!!w.pinnedAt&&(display.showBackground||!w.background),orderBy:byPinnedAt});
+  // Configured hosts in their order: the sidebar keeps ungrouped projects of several hosts together by host.
+  const hostList=JSON.stringify(useHosts().map(h=>h.serverId));
+  const hosts=useMemo(()=>JSON.parse(hostList) as string[],[hostList]);
+  const index=useMemo(()=>positions(groups,pins,order.data,hosts),[groups,pins,order.data,hosts]);
+  const projects=useMemo(()=>{
+    const owners=new Map<string,(typeof groups)[number]>();
+    for(const g of groups)for(const w of g.items)owners.set(w.key,g);
+    return owners;
+  },[groups]);
+  // As in the sidebar, a search also finds hidden items.
+  const hidden=useMemo(()=>search?new Set<string>():hiddenKeys(groups,order.data,manage),[groups,order.data,manage,search]);
+  const active=useForeground();
+  const fetchRuns = useRpc(upcoming);
+  const runs = useQuery({queryKey:["agent-dashboard","upcoming",host.id],
+    queryFn:()=>fetchRuns({}),enabled:active,refetchInterval:active?30000:false,retry:1});
+  const times = new Map(runs.data);
+  const now = Date.now();
+  const next = (ref:{hostId:string,id:string})=>{
+    const time = times.get(ref.id);
+    return ref.hostId===host.id && time && time>now ? time : undefined;
+  };
+  const [filter,select] = useState(0);
+  const [section,setSection]=useState("");
+  const categories=useMemo(()=>categoriesInOrder(order.data),[order.data]);
+  const activeGroup=categories.find(g=>g.id===section);
+  const categoryKeys=new Set<string>();
+  if(activeGroup){
+    for(const group of groups){
+      const id=order.data?.groups.membership[group.key];
+      if(id===section || categories.some(g=>g.id===id && g.parentId===section)){
+        for(const w of group.items) categoryKeys.add(w.key);
+      }
+    }
+  }
+
+  const store=useMemo(()=>tabStore(groups.flatMap(g=>g.items).filter(w=>w.hostId===host.id),
+    id=>client.workspaceLayout(id)),[groups,client,host.id]);
+  const layouts=useSyncExternalStore(store.subscribe,store.read);
+  const inventory=useAgents({groupBy:a=>a.workspace.key});
+  const owners=new Map(inventory.flatMap(g=>g.items.map(r=>[r.key,g.key] as const)));
+  // Determine whether tabs exist before applying device visibility and status
+  // filters. Hiding a tab must never pull another conversation into its place.
+  const openTabs=useAgents({
+    where:a=>!a.background && !!layouts.get(a.workspace.key)?.open.has(a.id),
+    groupBy:a=>a.workspace.key
+  });
+  const hasTabs=new Set(openTabs.map(g=>g.key));
+  const main=useAgents({
+    where:a=>!hasTabs.has(a.workspace.key) && index.has(a.workspace.key) && isMainConversation(a,owners),
+    groupBy:a=>a.workspace.key,
+    orderBy:(a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)
+  });
+  const allTabs=[...openTabs,...main];
+  const listed=new Set(allTabs.flatMap(g=>g.items.map(r=>r.key)));
+  const [focused,setFocused]=useState<string|null>(null);
+  const foundWorkspaces=useWorkspaces({where:w=>!!search&&matchesSearch(w,search,host.label)});
+  const foundTabs=useAgents({
+    where:a=>!!search && listed.has(a.ref.key)
+      && [a.title,prefs.aliases?.[a.ref.key]].some(title=>title?.toLowerCase().includes(search)),
+    groupBy:a=>a.workspace.key
+  });
+  const found=search?new Set([...foundWorkspaces.map(w=>w.key),...foundTabs.map(g=>g.key)]):undefined;
+  const [selected,setSelected]=useState<Record<string,string>>({});
+  const hiddenCount=allTabs.flatMap(g=>g.items).filter(r=>prefs.hiddenTabs?.includes(r.key)).length
+    +marks.hidden.workspaces.filter(k=>index.has(k)).length;
+  const loadSummaries=useRpc(summaries);
+  const stats=useQuery({queryKey:["agent-dashboard","overview",host.id],
+    queryFn:()=>loadSummaries({}),staleTime:10000,enabled:active,refetchInterval:active?30000:false,retry:1});
+  const summary=new Map(stats.data?.map(s=>[s.id,s]));
+  const liveTimes=useRef(new Map<string,number>());
+  useSubscription(completions,{},({id,finished})=>{
+    liveTimes.current.set(id,finished);
+  });
+  const sessions = useAgents({
+    where:a=>listed.has(a.ref.key) && (manage||!prefs.hiddenTabs?.includes(a.ref.key)) && index.has(a.workspace.key) && !hidden.has(a.workspace.key)
+      && (!activeGroup || categoryKeys.has(a.workspace.key))
+      && (!filter || statusFilter(rank(a,next(a)))===filter ||
+        focused===a.ref.key),
+    groupBy:a=>a.workspace.key
+  });
+  const mainByWorkspace=new Map(main.map(g=>[g.key,g.items]));
+  const byWorkspace=new Map(sessions.map(g=>{
+    const refs=new Map(g.items.map(r=>[r.id,r]));
+    const ids=mainByWorkspace.get(g.key)?.map(r=>r.id)??Array.from(layouts.get(g.key)?.open.keys()??[]);
+    const ordered=ids.flatMap(id=>refs.get(id)??[]);
+    return [g.key,ordered] as const;
+  }));
+  const [snapshot,setSnapshot]=useState<ReturnType<typeof freezeOrder>|null>(null);
+  const byCompletion=snapshot!==null;
+  const [refreshing,setRefreshing]=useState(false);
+  function capture(records=summary){
+    const times=new Map<string,number>();
+    for(const {key,items} of allTabs){
+      let last=0;
+      for(const r of items){
+        if(r.hostId!==host.id||prefs.hiddenTabs?.includes(r.key))continue;
+        last=Math.max(last,liveTimes.current.get(r.id)??0,records.get(r.id)?.finished??0);
+      }
+      times.set(key,last);
+    }
+    return freezeOrder(index,times);
+  }
+  async function refreshOrder(){
+    if(refreshing||!snapshot)return;
+    setRefreshing(true);
+    try{
+      const result=await stats.refetch({cancelRefetch:false});
+      if(result.isError||!result.data)return;
+      const next=capture(new Map(result.data.map(row=>[row.id,row])));
+      setSnapshot(current=>current===snapshot?next:current);
+    }finally{setRefreshing(false)}
+  }
+  function recent(){
+    if(byCompletion||stats.isPending)return;
+    setFocused(null);
+    setSnapshot(capture());
+  }
+  const matches=!filter?found:new Set([...byWorkspace.keys()].filter(key=>!found||found.has(key)));
+  const refs=workspaceRows(groups,index,hidden,activeGroup?categoryKeys:undefined,matches);
+  // The chosen group stays chosen while searching; say so when only other groups match.
+  const elsewhere=search&&activeGroup&&!refs.length?workspaceRows(groups,index,hidden,undefined,matches).length:0;
+  if(snapshot) refs.sort((a,b)=>(snapshot.positions.get(a.key)??Infinity)-(snapshot.positions.get(b.key)??Infinity));
+  const api=usePaseo();
+  const toast=useToast();
+  const saveOrTell=useSaveOrTell();
+  const projectOf=(key:string)=>projects.get(key);
+  const nameOf=(id:string|null|undefined)=>order.data.groups.groups.find(g=>g.id===id)?.name;
+  const list=useRef<NativeFlatList<readonly WorkspaceRef[]>>(null);
+  const scroll=useRef({offset:0,content:0});
+  const plan=(drop:{key:string,over:string,after:boolean})=>
+    planMove({groups,pins,order:order.data,hosts,visible:refs.map(r=>r.key),...drop});
+  const drag=useCardDrag({
+    // 完了順 is a reading order; only GroupDock's own order can be arranged.
+    enabled:!snapshot&&refs.length>1&&!order.isPending&&!order.isError,vertical:columns===1,
+    scrollBy:distance=>{
+      const s=scroll.current;
+      s.offset=Math.max(0,Math.min(s.content-page,s.offset+distance));
+      list.current?.scrollToOffset({offset:s.offset,animated:false});
+    },
+    drop:async drop=>{
+      const move=plan(drop);
+      if(!move)return;
+      setFocused(null);
+      const moved=await saveOrTell(order.applyMove(move));
+      if(moved&&move.group!==undefined)toast.show(effect(move));
+    }
+  });
+  function effect(move:ReturnType<typeof plan>){
+    if(!move)return t("cards.noMove");
+    if(move.kind==="pinned")return t("cards.movePinned");
+    const project=groups.find(g=>String(g.key)===move.project)?.title??"";
+    if(move.kind==="workspace")return t("cards.moveInside",{project});
+    if(move.group===undefined)return t("cards.moveProject",{project});
+    return move.group?t("cards.moveToGroup",{project,group:nameOf(move.group)??""}):t("cards.moveOut",{project});
+  }
+  const planned=drag.target?plan(drag.target):null;
+  cardRefs.current=new Map(refs.map(r=>[r.key,r]));
+  // The list's items are rows of cards, so it stays mounted whatever the column count: a FlatList with numColumns
+  // must be rebuilt for a new count, and rebuilds a whole row when one of its cards changes.
+  const rows:WorkspaceRef[][]=[];
+  for(let i=0;i<refs.length;i+=columns)rows.push(refs.slice(i,i+columns));
+  // The list is never handed an empty array. Once it had no item, it renders the rows that come back only after its
+  // idle work runs, seconds later when a mouse press emptied it; with one (empty) row left it fills the window at once.
+  if(!rows.length)rows.push([]);
+  const queue=useMemo(()=>createChatQueue(),[]);
+  // A single row of cards uses the rest of the window, so conversations get the
+  // free space. Native apps keep a fixed height: their keyboard resizes the page.
+  const [page,setPage]=useState(0);
+  const [toolbar,setToolbar]=useState(0);
+  const [bar,setBar]=useState(0);
+  const [frameWidth,setFrameWidth]=useState(0);
+  const chatHeight=mobile?560:layout.compact||refs.length>columns?420:Math.max(420,page-toolbar-CARD_CHROME);
+  function tile(w:WorkspaceRef,row:number,position:number){
+    const choices=byWorkspace.get(w.key)??[];
+    const layout=layouts.get(w.key);
+    const preferred=hasTabs.has(w.key)?layout?.focused:selected[w.key];
+    const choice=choices.find(s=>s.id===preferred && !prefs.hiddenTabs?.includes(s.key))??choices.find(s=>!prefs.hiddenTabs?.includes(s.key));
+    const info=choice && choice.hostId===host.id?summary.get(choice.id):undefined;
+    const controls:Controls={
+      queue,row,index:position,starred:order.marks.has("starred","workspaces",w.key),
+      projectStarred:order.marks.has("starred","projects",String(projectOf(w.key)?.key)),
+      toggleStar:()=>order.marks.toggle("starred","workspaces",w.key),
+      setPinned:on=>{void saveOrTell(api.workspaces.ref(w).setPinned(on).then(()=>true))},
+      drag:{row:drag.row(w.key),grip:drag.grip(w.key,muted,touch)},
+      usage:percent(info?.used??undefined,info?.maximum??undefined),completed:snapshot?.times.get(w.key),
+      engage:()=>{if(choice)setFocused(choice.key)},
+      workspaceMenu:()=>setManaging(w),
+      prefs,touch,chatHeight,
+      hidden:order.marks.has("hidden","workspaces",w.key),
+      toggleCard:()=>order.marks.toggle("hidden","workspaces",w.key),
+      editTab:(ref,title)=>{name.current=prefs.aliases?.[ref.key]??title;setDialog({ref,title})}
+    };
+    const r=choice;
+    if(!r){
+      const project=projectOf(w.key)?.key;
+      const color=categoryFor(order.data?.groups,project===undefined?undefined:String(project),muted)?.color;
+      return <View style={{flexGrow:1,borderRadius:6,paddingHorizontal:10,paddingVertical:6,gap:4,borderWidth:color?2:1,borderColor:color??c.border}}>
+        <EmptyWorkspace item={w} c={c} navigation={navigation} controls={controls}/>
+        {allTabs.some(g=>g.key===w.key && g.items.length>0 && g.items.every(t=>prefs.hiddenTabs?.includes(t.key))) &&
+          <Text style={{color:muted,fontSize:13}}>{t("cards.noTabsShown")}</Text>}
+        {!allTabs.some(g=>g.key===w.key && g.items.length>0) && <Text style={{color:muted,fontSize:13}}>{t("cards.noChats")}</Text>}
+        {choices.map(ref=><Option key={ref.key} item={ref} current={false} pick={()=>{}} c={c} controls={controls}/>)}
+      </View>;
+    }
+    function pick(ref:Ref){
+      if(!hasTabs.has(w.key)){
+        setFocused(null);
+        setSelected(old=>({...old,[w.key]:ref.id}));
+        return;
+      }
+      const tabId=layout?.open.get(ref.id);
+      if(tabId && layout?.focused!==ref.id){
+        setFocused(null);
+        client.workspaceLayout(w.id).focus(tabId);
+      }
+    }
+    return <Card controls={controls} sessions={choices} pick={pick} groups={order.data?.groups}
+      c={c} target={r} next={next(r)} navigation={navigation}/>;
+  }
+  if(order.isPending) return <Text style={{color:c.foreground}}>{t("cards.loadingOrder")}</Text>;
+  if(order.isError) return <Text style={{color:c.statusWarning}}>{t("cards.orderFailed")}</Text>;
+  // One frame per question the toolbar answers: which state, which group, in
+  // what order. Usage is only read, so it keeps apart at the right edge.
+  const height=touch?40:28;
+  // Whatever can be pressed sits in a frame, one segment per choice; names of the frames stay outside as plain text.
+  // The theme's border is too faint for that, so the lines take a half-transparent text colour.
+  const line=/^#[0-9a-f]{6}$/i.test(muted)?muted+"80":muted;
+  const split={borderLeftWidth:1,borderLeftColor:line};
+  const frame={flexDirection:"row",alignItems:"center",borderWidth:1,borderColor:line,borderRadius:8,overflow:"hidden"} as const;
+  const cluster=(id:string,label:string,children:React.ReactNode)=>
+    <View key={id} accessibilityLabel={label} style={{flexDirection:"row",alignItems:"center",gap:6,maxWidth:layout.compact?undefined:"100%"}}>
+      <Text style={{fontSize:12,color:muted}}>{label}</Text>
+      <View testID={id} style={{...frame,flexWrap:layout.compact?"nowrap":"wrap",flexShrink:1}}>{children}</View>
+    </View>;
+  const usage=<View key="usage" testID="usage" style={{...frame,height:height+2,paddingHorizontal:8}}><WeeklyUsage hostId={host.id} host={host.label} c={c}/></View>;
+  const groupTab=(id:string,name:string,color?:string,starred=false)=>{
+    const on=(activeGroup?.id??"")===id;
+    return <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:on}}
+      onPress={()=>{setFocused(null);setSection(id)}}
+      style={{height,justifyContent:"center",paddingHorizontal:9,...(id?split:null),backgroundColor:on?c.surface2:"transparent",
+        borderBottomWidth:on?3:2,borderBottomColor:color??(on?c.foreground:"transparent")}}>
+      <Text style={{fontSize:13,color:c.foreground,fontWeight:on?"700":"400"}}>{starred?<Text style={{color:STAR_COLOR}}>★ </Text>:null}{name}{on?` ${refs.length}`:""}</Text>
+    </Pressable>;
+  };
+  const choice=(label:string,on:boolean,press:()=>void,extra?:{detail?:string,disabled?:boolean,split?:boolean})=>
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={extra?.detail} accessibilityState={{selected:on}}
+      disabled={extra?.disabled} onPress={press}
+      style={{height,justifyContent:"center",paddingHorizontal:9,...(extra?.split?split:null),backgroundColor:on?c.surface2:"transparent"}}>
+      <Text style={{fontSize:13,color:extra?.disabled?muted:c.foreground,fontWeight:on?"600":"400"}}>{label}</Text>
+    </Pressable>;
+  const add=<Pressable key="new" testID="new" accessibilityRole="button" onPress={()=>setCreating(true)}
+    style={{...frame,height:height+2,gap:4,paddingHorizontal:8}}>
+    <Icon name="Plus" size={touch?18:14} color={c.foreground}/>
+    <Text numberOfLines={1} style={{fontSize:13,fontWeight:"600",color:c.foreground}}>{t("cards.add")}</Text>
+  </Pressable>;
+  const find=<View key="search" testID="search" style={{...frame,...(layout.compact?{flex:1}:{width:190})}}><SearchField search={setQuery} theme={theme}/></View>;
+  const statusPart=cluster("status",t("cards.state"),filters.map(f=>
+    choice(t(f.label),f.id===filter,()=>{setFocused(null);select(f.id)},{detail:"detail" in f?t(f.detail):undefined,split:f.id>0})));
+  const groupPart=cluster("groups",t("cards.group"),<>
+    {groupTab("",t("cards.all"))}
+    {categories.map(g=>groupTab(g.id,g.name,groupColor(categories,g,muted),marks.starred.groups.includes(g.id)))}
+    <View style={split}><IconButton name="FolderPlus" label={t("cards.newGroup")} press={()=>setAddingGroup(true)} touch={touch} c={c}/></View>
+  </>);
+  const sortPart=cluster("sort",t("cards.order"),<>
+    {choice(t("cards.byGroupDock"),!byCompletion,()=>setSnapshot(null))}
+    {choice(stats.isPending?t("cards.completionLoading"):t("cards.byCompletion"),byCompletion,recent,{disabled:stats.isPending,split:true})}
+    {byCompletion && <Pressable testID="refresh" accessibilityRole="button" accessibilityLabel={t("cards.refreshCompletion")} disabled={refreshing} onPress={refreshOrder}
+      style={{...split,width:height,height,alignItems:"center",justifyContent:"center",opacity:refreshing?0.4:1}}>
+      <Icon name="RefreshCw" size={touch?18:14} color={c.foreground}/>
+    </Pressable>}
+  </>);
+  const columnPart=<View key="columns" testID="columns" style={frame}><ColumnPicker columns={columns} apply={choose} touch={touch} c={c}/></View>;
+  const hiddenPart=<Pressable key="manage" testID="manage" accessibilityRole="button" accessibilityLabel={manage?t("cards.stopManaging"):t("cards.manageHidden")} accessibilityState={{selected:manage}}
+    onPress={()=>{select(0);setSection("");setFocused(null);setManage(!manage)}} style={{...frame,height:height+2,gap:5,paddingHorizontal:8}}>
+    <Icon name="EyeOff" size={touch?16:13} color={c.foreground}/>
+    <Text style={{color:c.foreground,fontSize:13}}>{manage?t("cards.done"):t("cards.hidden")} {hiddenCount}</Text>
+  </Pressable>;
+  const strip=(id:string,children:React.ReactNode)=><ScrollView key={id} horizontal showsHorizontalScrollIndicator={false}
+    keyboardShouldPersistTaps="handled" contentContainerStyle={{alignItems:"center",gap:14}}>{children}</ScrollView>;
+  // Beside the controls while that leaves them room, otherwise after them.
+  const usageBeside=bar>=1200;
+  const header=<View onLayout={event=>setToolbar(event.nativeEvent.layout.height)} style={{gap:4,marginHorizontal:5,marginBottom:4}}>
+    {layout.compact?<View testID="toolbar" style={{gap:4}}>
+      <View style={{flexDirection:"row",gap:8}}>{add}{find}</View>
+      {strip("states",statusPart)}
+      {strip("rest",[groupPart,sortPart,columnPart,hiddenPart,usage])}
+    </View>:<View testID="toolbar" onLayout={event=>setBar(event.nativeEvent.layout.width)} style={{flexDirection:"row",gap:16}}>
+      <View style={{flex:1,minWidth:0,flexDirection:"row",flexWrap:"wrap",alignItems:"center",columnGap:16,rowGap:6}}>
+        {add}{find}{statusPart}{groupPart}{sortPart}{columnPart}{hiddenPart}{!usageBeside && usage}
+      </View>
+      {usageBeside && usage}
+    </View>}
+    {manage && <View testID="managing" style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",columnGap:12}}>
+      <Text style={{color:muted,fontSize:13}}>{t("cards.hiddenNote")}</Text>
+      {choice(t("cards.showAllTabs"),false,()=>save({hiddenTabs:[]}))}
+    </View>}
+    {stats.isError && <Text style={{color:c.statusWarning}}>{t("cards.statsFailed")}</Text>}
+    {saveError && <Text style={{color:c.statusWarning}}>{t("cards.deviceSaveFailed")}</Text>}
+    {runs.isError && <Text style={{color:c.statusWarning}}>{t("cards.runsFailed")}</Text>}
+    {elsewhere>0 && choice(t("cards.elsewhere",{found:elsewhere}),true,()=>setSection(""))}
+    {!refs.length && <Text style={{color:muted}}>{runs.isPending?t("cards.runsLoading"):t("cards.noMatch")}</Text>}
+  </View>;
+  const held=drag.dragging!==null?refs.find(r=>r.key===drag.dragging):undefined;
+  const grid=<View ref={drag.frame} {...drag.handlers} onLayout={event=>setFrameWidth(event.nativeEvent.layout.width)} style={{flex:1,minHeight:0,overflow:"hidden",backgroundColor:c.surface0}}>
+  <FlatList<readonly WorkspaceRef[]> ref={list} scrollEnabled={!drag.locked} scrollEventThrottle={16}
+    onScroll={event=>{scroll.current.offset=event.nativeEvent.contentOffset.y}} onContentSizeChange={(_,height)=>{scroll.current.content=height}} testID="tile-grid" onLayout={event=>setPage(event.nativeEvent.layout.height)} data={rows}
+    style={{flex:1,backgroundColor:c.surface0}} contentContainerStyle={{padding:6}}
+    // A row keeps its place and each card its key, so cards that stay in their row keep their conversation.
+    ListHeaderComponent={header} keyExtractor={(row,i)=>columns===1&&row.length?row[0].key:String(i)} keyboardShouldPersistTaps="handled"
+    nestedScrollEnabled initialNumToRender={1} windowSize={3} maxToRenderPerBatch={1}
+    viewabilityConfig={viewability} onViewableItemsChanged={queue.onViewableItemsChanged}
+    renderItem={({item:row,index:at})=><View style={{flexDirection:"row"}}>
+      {row.map((r,i)=><View key={r.key} nativeID={CARD_ID+r.key} ref={drag.card(r.key)} style={{width:`${100/columns}%`,padding:5,opacity:drag.dragging===r.key?0.45:1}}>
+        {tile(r,at,at*columns+i)}
+        {planned && drag.target?.over===r.key && <DropBar after={drag.target.after} vertical={columns===1} color={c.accent}/>}
+      </View>)}
+    </View>}/>
+    {held && <HeldLabel item={held} position={drag.position} effect={drag.target?effect(planned):t("cards.dragOn")} theme={theme}/>}
+    {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setFile(next);setLinked(null)}}/>}
+    {file && <FilePane file={file} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
+      const {path,lineStart,lineEnd}=file;
+      if(!isFolder)client.workspaceLayout(file.workspaceId).open({panelId:"paseo/file",params:{path,...(lineStart?{lineStart}:{}),...(lineEnd?{lineEnd}:{})}});
+      navigation?.openWorkspace({workspaceId:file.workspaceId,serverId:host.id});
+    }}/>}
+  </View>;
+  const openWorkspace=(workspaceId:string)=>navigation?.openWorkspace({workspaceId,serverId:host.id});
+  if(creating) return <React.Fragment>{grid}
+    <NewWorkspace group={activeGroup??null} order={order} groups={groups} theme={theme} open={openWorkspace}
+      pick={project=>{setCreating(false);setCreatingIn(project)}} close={()=>setCreating(false)}/>
+  </React.Fragment>;
+  if(creatingIn) return <React.Fragment>{grid}
+    <NewInProject key={creatingIn.key} project={creatingIn} theme={theme} open={openWorkspace} close={()=>setCreatingIn(null)}/>
+  </React.Fragment>;
+  if(addingGroup) return <React.Fragment>{grid}
+    <GroupEditorModal open group={null} onClose={()=>setAddingGroup(false)} theme={theme}/>
+  </React.Fragment>;
+  if(more) return <React.Fragment>{grid}
+    <WorkspaceActionsModal key={more.key} reference={more} initialPage="menu" onClose={()=>setMore(null)} theme={theme}/>
+  </React.Fragment>;
+  if(managing) return <React.Fragment>{grid}
+    <WorkspaceActions key={managing.key} item={managing} dock={order} c={c} close={()=>setManaging(null)}
+      more={()=>{setManaging(null);setMore(managing)}} create={project=>{setManaging(null);setCreatingIn(project)}}/>
+  </React.Fragment>;
+  if(!dialog) return <React.Fragment>{grid}</React.Fragment>;
+  const {ref,title}=dialog;
+  const close=()=>setDialog(current=>current===dialog?null:current);
+  const change=async(patch:Partial<Prefs>)=>{if(await save(patch))close()};
+  const alias=(value:string)=>{
+    const aliases={...prefs.aliases};
+    if(value.trim() && value.trim()!==title) aliases[ref.key]=value.trim();
+    else delete aliases[ref.key];
+    return change({aliases});
+  };
+  const button=(label:string,press:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled}
+    onPress={press} style={{padding:13,backgroundColor:c.surface2,borderRadius:6}}>
+      <Text style={{color:disabled?muted:c.foreground}}>{label}</Text>
+    </Pressable>;
+  const field={color:c.foreground,fontSize:17,borderWidth:1,borderColor:c.border,padding:12,borderRadius:8,minHeight:48,flexShrink:0};
+  return <React.Fragment>{grid}
+    <Modal open title={t("cards.manageTab")} onOpenChange={open=>{if(!open)close()}}>
+      <Modal.Content>
+        <Text style={{color:muted}}>{t("cards.nameHere")}</Text>
+        <TextInput key={ref.key} selectTextOnFocus defaultValue={prefs.aliases?.[ref.key]??title}
+          onChangeText={text=>{name.current=text}} maxLength={120} style={field}/>
+        {button(t("cards.saveTabName"),()=>alias(name.current))}
+        {button(t("cards.restoreName"),()=>alias(""))}
+        {button(prefs.hiddenTabs?.includes(ref.key)?t("cards.showTab"):t("cards.hideTab"),()=>change({hiddenTabs:toggle(prefs.hiddenTabs,ref.key)}))}
+        {saveError&&<Text style={{color:c.statusDanger}}>{t("cards.saveFailed")}</Text>}
+      </Modal.Content>
+    </Modal>
+  </React.Fragment>;
+}
+
+function Item({currentScreen,openScreen}:PluginSidebarItemProps) {
+  return <SidebarRow icon="LayoutDashboard" active={currentScreen?.screenId==="main"}
+    onPress={()=>openScreen({screenId:"main"})}/>;
+}
+
+export default function contribute(client:PluginClientContext): () => void {
+  const title = "GroupDock";
+  const removeScreen = client.addScreen({id:"main",title,Component:props=><Dashboard {...props} client={client}/>});
+  const removeSidebar = client.addSidebarHeaderItem({id:"main",title,Component:Item});
+  const removePill = client.addComposerPillItem({
+    id:"dashboard",
+    title,
+    Component:({openScreen}) => (
+      <ComposerPill icon="LayoutDashboard" label={title} title={title}
+        onPress={()=>openScreen({screenId:"main"})}/>
+    ),
+  });
+  return () => {
+    removePill();
+    removeSidebar();
+    removeScreen();
+  };
+}

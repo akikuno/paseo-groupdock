@@ -27,6 +27,11 @@ export function useT() {
   return useTranslation(messages).t;
 }
 
+/** The app's language, for dates. */
+export function useLocale() {
+  return useTranslation(messages).locale;
+}
+
 /** `t` from `useT`, for helpers that run outside a component. */
 export type Translate = ReturnType<typeof useT>;
 

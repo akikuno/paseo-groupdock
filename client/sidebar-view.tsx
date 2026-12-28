@@ -4,7 +4,7 @@ import { type ProjectRef, type WorkspaceRef, useHosts, useProjects, useWorkspace
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
-import { type DisplaySettings, LIST_INSET, type ProjectClickAction, type SortOrder, densityMetrics, displaySettings } from "../shared/display-settings";
+import { type DisplaySettings, LIST_INSET, type ProjectClickAction, densityMetrics, displaySettings } from "../shared/display-settings";
 import {
   type Filters,
   hasActiveFilters,
@@ -89,24 +89,7 @@ interface CollapsedParents {
   pinned?: boolean;
 }
 
-function workspaceLabel(workspace: Snapshot): string {
-  return workspace.title ?? workspace.name;
-}
-
-/** Newest first; workspaces without the timestamp sort last. */
-function byTimeDesc(a: string | null, b: string | null): number {
-  const left = a ? Date.parse(a) : Number.NaN;
-  const right = b ? Date.parse(b) : Number.NaN;
-  if (Number.isNaN(left)) return Number.isNaN(right) ? 0 : 1;
-  if (Number.isNaN(right)) return -1;
-  return right - left;
-}
-
-const SORTERS: Record<SortOrder, (a: Snapshot, b: Snapshot) => number> = {
-  name: (a, b) => workspaceLabel(a).localeCompare(workspaceLabel(b)),
-  lastActivity: (a, b) => byTimeDesc(a.lastPromptAt, b.lastPromptAt) || SORTERS.name(a, b),
-  created: (a, b) => byTimeDesc(a.createdAt, b.createdAt) || SORTERS.name(a, b),
-};
+import { SORTERS, byTimeDesc, byPinnedAt } from "../shared/workspace-sort";
 
 /**
  * Status section order and names, as in Paseo's sidebar (`STATUS_BUCKET_ORDER`, `sidebar.statusBucket.*`):
@@ -124,7 +107,7 @@ const STATUS_SECTIONS: readonly { readonly indicator: WorkspaceIndicator; readon
 /** Paseo's status section row order: longest-standing status last, then project, then name. */
 const byStatusTime = (a: Snapshot, b: Snapshot) =>
   byTimeDesc(a.statusEnteredAt, b.statusEnteredAt) ||
-  a.projectDisplayName.localeCompare(b.projectDisplayName) ||
+  (a.projectDisplayName ?? "").localeCompare(b.projectDisplayName ?? "") ||
   a.name.localeCompare(b.name) ||
   a.id.localeCompare(b.id);
 
@@ -144,16 +127,14 @@ const byLabelSection = (workspace: Snapshot) => {
 };
 
 const groupByProject = (workspace: Snapshot) => ({
-  key: workspace.project.key,
-  title: workspace.projectDisplayName,
+  key: workspace.project?.key ?? workspace.ref.key,
+  title: workspace.projectDisplayName ?? workspace.name,
 });
 const hideBackground = (workspace: Snapshot) => !workspace.background;
 const matchNone = () => false;
 const byLabel = (workspace: Snapshot) => workspace.labels;
 const isPinned = (workspace: Snapshot) => workspace.pinnedAt != null;
 const isPinnedForeground = (workspace: Snapshot) => isPinned(workspace) && hideBackground(workspace);
-/** Pinned section order, as in Paseo's sidebar: most recently pinned first. */
-const byPinnedAt = (a: Snapshot, b: Snapshot) => byTimeDesc(a.pinnedAt, b.pinnedAt) || SORTERS.name(a, b);
 
 /** Heading + and ⋯ buttons always show, on every platform. */
 const SHOW_ACTIONS_ALWAYS = true;
@@ -859,12 +840,12 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
     () => (workspace: Snapshot) =>
       (!backgroundWhere || backgroundWhere(workspace)) &&
       (!matches || matches(workspace)) &&
-      !projectConcealed(workspace.project.key),
+      !projectConcealed(workspace.project?.key ?? workspace.ref.key),
     [matches, backgroundWhere, projectConcealed],
   );
   const pinnedWhere = useMemo(
     () => (workspace: Snapshot) =>
-      pinnedBackgroundWhere(workspace) && (!matches || matches(workspace)) && !projectConcealed(workspace.project.key),
+      pinnedBackgroundWhere(workspace) && (!matches || matches(workspace)) && !projectConcealed(workspace.project?.key ?? workspace.ref.key),
     [matches, pinnedBackgroundWhere, projectConcealed],
   );
   const grouped = useWorkspaces({ where, orderBy: SORTERS[settings.sort], groupBy: groupByProject });

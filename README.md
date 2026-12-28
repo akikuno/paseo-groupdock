@@ -10,7 +10,7 @@ A sidebar for [Paseo](https://paseo.sh) that shows where each project group star
 
 ## Install
 
-Requires Paseo 0.16.0 or later. Tested on Paseo 0.22.4, in the web app on Windows.
+Requires Paseo 0.22.4 or later. Tested in the web app on Windows.
 
 1. Turn on **Enable plugins** in **Settings > Plugins**.
 2. Install GroupDock:
@@ -31,6 +31,7 @@ Update with `paseo plugin update paseo-groupdock`.
 - **Stars.** Point at a group, project, or workspace and press the star. It moves first at its own level: a starred project stays in its group, on top.
 - **One-click hiding.** Point at an item and press the crossed-out eye to hide it. The eye button in the header shows hidden items, dimmed; press the eye on one to bring it back. Search finds hidden items too.
 - **New workspaces inside a group.** Press **+** on a group heading, then pick one of its projects or another folder. You can create a new folder there too. If the folder's project is not in a group yet, it joins this one.
+- **Cards.** Select **GroupDock** above the sidebar list to read and answer every workspace's conversation side by side, in any number of columns. Drag cards to reorder them; the sidebar follows, and the other way round. In English and Japanese.
 - **Schedules at a glance.** Under a project's name, see when its schedules and heartbeats run next, whether one is paused or late, and whether a schedule is running or failed. Waiting for the next run no longer looks like being stuck.
 
 On touch screens, starring and hiding are in the **⋯** menu. On phones and in narrow windows, text, rows, and buttons are larger; the text size and row height options apply there too. **Zoom on this device** in Display preferences scales the list from 50% to 200%, separately on each device.
@@ -51,7 +52,7 @@ cp -r ~/.paseo/plugin-settings/sidebar-plus ~/.paseo/plugin-settings/paseo-group
 
 ## Data
 
-Groups, stars, hidden items, order, and display preferences are saved on the Paseo host and shared by its devices. Filters and collapsed state stay on each device. Removing the plugin deletes its saved settings. GroupDock contacts no service outside Paseo.
+Groups, stars, hidden items, order, and display preferences are saved on the Paseo host and shared by its devices. Filters and collapsed state stay on each device. Removing the plugin deletes its saved settings. The number of card columns, tab names, and hidden tabs stay on each device. GroupDock contacts no service outside Paseo; see [Data access](./OVERVIEW.md#data-access).
 
 ## Credits
 
