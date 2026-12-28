@@ -6,8 +6,9 @@ import {previousCompletions} from "./completions";
 import {createSummaryReader} from "./summary";
 import {weeklyUsage} from "../../shared/dashboard/usage";
 import {getWeeklyUsage} from "./usage";
-import {listLinkedFolder,readLinkedFile} from "../../shared/dashboard/file";
+import {listLinkedFolder,loadWordViewer,readLinkedFile} from "../../shared/dashboard/file";
 import {linkedFile,linkedFolder} from "./file";
+import {DOCX_PREVIEW,JSZIP} from "../vendor/word-viewer";
 
 export default function contribute(server:PluginServerContext) {
   const completed=new Map<string,number>();
@@ -29,5 +30,6 @@ export default function contribute(server:PluginServerContext) {
   server.handle(weeklyUsage,()=>getWeeklyUsage());
   server.handle(readLinkedFile,linkedFile);
   server.handle(listLinkedFolder,linkedFolder);
+  server.handle(loadWordViewer,async()=>[JSZIP,DOCX_PREVIEW]);
   return ()=>{stop();listeners.clear()};
 }

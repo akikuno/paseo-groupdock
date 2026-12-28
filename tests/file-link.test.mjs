@@ -16,8 +16,8 @@ test("file links in a conversation become paths; web addresses stay with Paseo",
 });
 
 test("files show by type, and binary content is not taken for text",()=>{
-  assert.deepEqual(["a.HTM","b.pdf","c.PNG","d.md","e.py","Makefile","f.constructor"].map(p=>fileKind(p).kind),
-    ["html","pdf","image","markdown","text","text","text"]);
+  assert.deepEqual(["a.HTM","b.pdf","c.PNG","d.md","e.py","Makefile","f.constructor","g.DOCX"].map(p=>fileKind(p).kind),
+    ["html","pdf","image","markdown","text","text","text","word"]);
   assert.equal(asText(new TextEncoder().encode("日本語")),"日本語");
   assert.equal(asText(new Uint8Array([80,75,0,4])),null);
   assert.equal(asText(new Uint8Array([0xff,0xfe,0x41])),null);

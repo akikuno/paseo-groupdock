@@ -1,3 +1,7 @@
 GroupDock is based on Sidebar+ 0.5.2 by finly and its contributors, used under the MIT License.
 https://github.com/finly/paseo-sidebar-plus
 The original copyright notice is kept in LICENSE.
+
+Word files are shown with JSZip 3.10.2 (MIT License) and docx-preview 0.4.1 by Volodymyr Baydalka
+(Apache License 2.0). server/vendor/LICENSES.txt includes their licenses and the notices for
+pako, lie, immediate and setImmediate bundled in JSZip.

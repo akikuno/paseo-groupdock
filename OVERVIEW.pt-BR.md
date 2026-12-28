@@ -61,7 +61,7 @@ Selecione **GroupDock** acima da lista na barra lateral para ver todos os worksp
 - **Conversas:** leia e responda aos agentes nos cartões, com a caixa de mensagem do Paseo e uma aba por conversa aberta.
 - **Mesma ordem da barra lateral:** grupos, estrelas, fixados e ocultos coincidem, e as mudanças valem nos dois sentidos. Arraste um cartão pela linha do título, ou pela alça em telas sensíveis ao toque, para reordenar workspaces e projetos ou mover um projeto para outro grupo.
 - **Encontrar:** filtre por estado e grupo, busque, escolha qualquer número de colunas ou ordene pela última conclusão. Essa ordem só muda quando você a atualiza.
-- **Arquivos:** na web e no app para desktop, um link de arquivo abre ao lado dos cartões: HTML, PDF, imagens, Markdown e texto de até 30 MB. Uma seta o abre no workspace. Um link para uma pasta lista os arquivos dela. O arquivo só é lido no host quando você clica no link. PDFs abrem no PDF Glide se esse plugin (0.21.0 ou posterior) estiver em execução no host; caso contrário, no visualizador do navegador.
+- **Arquivos:** na web e no app para desktop, um link de arquivo abre ao lado dos cartões: HTML, PDF, Word (.docx, .docm), imagens, Markdown e texto de até 30 MB. Uma seta o abre no workspace. Um link para uma pasta lista os arquivos dela. O arquivo só é lido no host quando você clica no link. PDFs abrem no PDF Glide se esse plugin (0.21.0 ou posterior) estiver em execução no host; caso contrário, no visualizador do navegador.
 - **Visão rápida:** estado, próxima execução agendada, uso do contexto e limites de uso semanais.
 - Os cartões estão em inglês e japonês. Nos outros idiomas, aparecem em inglês.
 

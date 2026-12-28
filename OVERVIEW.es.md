@@ -61,7 +61,7 @@ Selecciona **GroupDock** encima de la lista de la barra lateral para ver todos l
 - **Conversaciones:** lee y responde a los agentes en las tarjetas, con el cuadro de mensajes de Paseo y una pestaña por conversación abierta.
 - **Mismo orden que la barra lateral:** grupos, estrellas, fijados y ocultos coinciden, y los cambios van en ambos sentidos. Arrastra una tarjeta por su título, o por su agarre en pantallas táctiles, para reordenar espacios de trabajo y proyectos o mover un proyecto a otro grupo.
 - **Encontrar:** filtra por estado y grupo, busca, elige cualquier número de columnas u ordena por última finalización. Ese orden solo cambia al actualizarlo.
-- **Archivos:** en la web y en la app de escritorio, un enlace a un archivo se abre junto a las tarjetas: HTML, PDF, imágenes, Markdown y texto de hasta 30 MB. Una flecha lo abre en su espacio de trabajo. Un enlace a una carpeta muestra sus archivos. El archivo se lee en el host solo al pulsar su enlace. Los PDF se abren con PDF Glide si ese plugin (0.21.0 o posterior) está activo en el host; si no, con el visor del navegador.
+- **Archivos:** en la web y en la app de escritorio, un enlace a un archivo se abre junto a las tarjetas: HTML, PDF, Word (.docx, .docm), imágenes, Markdown y texto de hasta 30 MB. Una flecha lo abre en su espacio de trabajo. Un enlace a una carpeta muestra sus archivos. El archivo se lee en el host solo al pulsar su enlace. Los PDF se abren con PDF Glide si ese plugin (0.21.0 o posterior) está activo en el host; si no, con el visor del navegador.
 - **De un vistazo:** estado, próxima ejecución programada, uso del contexto y límites de uso semanales.
 - Las tarjetas están en inglés y japonés. En los demás idiomas se muestran en inglés.
 

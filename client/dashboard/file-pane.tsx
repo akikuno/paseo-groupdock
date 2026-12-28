@@ -1,26 +1,46 @@
-import {useCallback,useMemo} from "react";
+import {useCallback,useMemo,useState} from "react";
 import {Image,Pressable,Text,View} from "react-native";
 import type {PluginTheme} from "@getpaseo/plugin";
-import {useRpc} from "@getpaseo/plugin/client";
+import {openExternalUrl,useRpc} from "@getpaseo/plugin/client";
 import {DocumentFrame,HtmlFrame,Icon,Markdown,ScrollView} from "@getpaseo/plugin/client/ui";
 import {useQuery} from "@tanstack/react-query";
-import {listLinkedFolder,readLinkedFile} from "../../shared/dashboard/file";
+import {listLinkedFolder,loadWordViewer,readLinkedFile} from "../../shared/dashboard/file";
 import {useT} from "../i18n";
 import {useBlobUrl,useEscapeKeyBehindDialogs} from "../web";
 import {asText,fileKind,type FileLink} from "./file-link";
 import {findPdfReader} from "./pdf-glide";
+import {wordPage} from "./word";
 
 export type OpenFile=FileLink&{workspaceId:string,directory:string,side:"left"|"right",/** The folder it was chosen in. */from?:OpenFile};
 /** Text beyond this is cut: a longer one would stall the cards behind it. */
 const TEXT_LIMIT=300000;
 
+function WordDocument({bytes,c}:{bytes:Uint8Array,c:PluginTheme["colors"]}){
+  const t=useT();
+  const load=useRpc(loadWordViewer);
+  const viewer=useQuery({queryKey:["agent-dashboard","word-viewer"],queryFn:()=>load({}),staleTime:Infinity,retry:1});
+  const html=useMemo(()=>viewer.data&&wordPage(viewer.data,bytes,c.surface0),[viewer.data,bytes,c.surface0]);
+  const [state,setState]=useState<"loading"|"ready"|"failed">("loading");
+  if(state==="failed"||viewer.isError)return <Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileBinary")}</Text>;
+  return <View style={{flex:1}}>
+    {state==="loading" && <Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
+    {html && <HtmlFrame testID="word-document" html={html} fill onMessage={message=>{
+      const {ready,failed,open}=(message??{}) as {ready?:boolean,failed?:string,open?:string};
+      if(ready)setState("ready");
+      else if(failed)setState("failed");
+      else if(typeof open==="string"&&/^(https?|mailto):/i.test(open))void openExternalUrl(open);
+    }}/>}
+  </View>;
+}
+
 function Content({file,bytes,c}:{file:OpenFile,bytes:Uint8Array,c:PluginTheme["colors"]}){
   const t=useT();
   const {kind,type}=fileKind(file.path);
   const url=useBlobUrl(kind==="pdf"||kind==="image"?bytes:null,type);
-  const text=useMemo(()=>kind==="pdf"||kind==="image"?null:asText(bytes),[bytes,kind]);
+  const text=useMemo(()=>kind==="pdf"||kind==="image"||kind==="word"?null:asText(bytes),[bytes,kind]);
   if(kind==="pdf")return url?<DocumentFrame url={url}/>:null;
   if(kind==="image")return url?<Image source={{uri:url}} resizeMode="contain" style={{flex:1,margin:12}}/>:null;
+  if(kind==="word")return <WordDocument bytes={bytes} c={c}/>;
   if(text===null)return <Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileBinary")}</Text>;
   // Same isolation as Paseo's own HTML preview: scripts run, but without network, storage or navigation.
   // Pages expect a browser's white behind them.
@@ -90,7 +110,7 @@ export function FilePane({file,theme,narrow,escape,show,openInWorkspace,close}:{
       {query.isError?<Text style={{padding:16,color:c.statusDanger}}>{t("cards.fileFailed",{reason:query.error instanceof Error?query.error.message:String(query.error)})}</Text>
         :shown?.Reader?<shown.Reader key={query.dataUpdatedAt} workspaceId={workspaceId} path={path} theme={theme} readBytes={readBytes}/>
         :shown?.folder?<FolderList folder={shown.folder} c={c} choose={next=>show({workspaceId,directory,side:file.side,path:next,from:file})}/>
-        :shown?.bytes?<Content file={file} bytes={shown.bytes} c={c}/>
+        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} bytes={shown.bytes} c={c}/>
         :<Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
     </View>
   </View>;

@@ -15,12 +15,13 @@ export function parseFileLink(href:string):FileLink|null{
   return {path:path.slice(0,at.index),lineStart:start,...(end?{lineEnd:Number(end)}:{})};
 }
 
-export type FileKind="html"|"pdf"|"image"|"markdown"|"text";
+export type FileKind="html"|"pdf"|"word"|"image"|"markdown"|"text";
 const IMAGES:Record<string,string>={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",bmp:"image/bmp",avif:"image/avif",svg:"image/svg+xml"};
 export function fileKind(path:string):{kind:FileKind,type:string}{
   const extension=/\.([^./\\]+)$/.exec(path)?.[1].toLowerCase()??"";
   if(extension==="html"||extension==="htm")return {kind:"html",type:"text/html"};
   if(extension==="pdf")return {kind:"pdf",type:"application/pdf"};
+  if(extension==="docx"||extension==="docm")return {kind:"word",type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
   if(extension==="md"||extension==="markdown")return {kind:"markdown",type:"text/markdown"};
   return Object.hasOwn(IMAGES,extension)?{kind:"image",type:IMAGES[extension]}:{kind:"text",type:"text/plain"};
 }

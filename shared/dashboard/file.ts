@@ -20,5 +20,7 @@ export const listLinkedFolder=defineRpc({
 });
 /** A longer list is cut; the workspace's own file list has the rest. */
 export const FOLDER_LIMIT=1000;
+/** The scripts that lay out a Word file, sent only when one is opened. */
+export const loadWordViewer=defineRpc({name:"dashboard.word",input:z.object({}),output:z.array(z.string())});
 /** Larger files open in their workspace, where Paseo streams them. */
 export const FILE_LIMIT=30*1024*1024;
