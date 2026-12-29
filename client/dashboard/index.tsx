@@ -9,6 +9,8 @@ import {SearchField} from "./search";
 import {UsageModal,meterColor} from "./usage";
 import {FilePane,type OpenFile} from "./file-pane";
 import {parseFileLink} from "./file-link";
+import {FinderPane,type Finding} from "./finder-pane";
+import {useChatFinderReady} from "./chat-finder";
 import {DragLabel,DropBar,useCardDrag} from "./drag";
 import {useLocale,useT} from "../i18n";
 import {STAR_COLOR} from "../mark-buttons";
@@ -87,7 +89,7 @@ type Controls={
   queue:ChatQueue,row:number,index:number,starred:boolean,projectStarred:boolean,
   toggleStar:()=>void,setPinned:(on:boolean)=>void,drag:{row:ViewProps,grip:React.ReactNode},
   usage:number|null,completed?:number,prefs:Prefs,editTab:(ref:Ref,title:string)=>void,
-  toggleCard:()=>void, hidden:boolean, touch:boolean, chatHeight:number, workspaceMenu:()=>void, engage:()=>void
+  toggleCard:()=>void, hidden:boolean, touch:boolean, chatHeight:number, find?:(ref:Ref,name:string)=>void, workspaceMenu:()=>void, engage:()=>void
 };
 function Option({item,current,pick,c,controls}:{item:Ref,current:boolean,pick:(r:Ref)=>void,c:Colors,controls:Controls}){
   const t=useT();
@@ -212,6 +214,7 @@ function Card({controls,sessions,pick,target,navigation,next,c,groups}:{
         </View>
         <Text style={{color:muted,fontSize:12}}>{usage}%</Text>
       </View>}
+      {controls.find && <IconButton name="Search" label={t("cards.find")} press={()=>controls.find!(target,controls.prefs.aliases?.[target.key]||a.title||a.id)} touch={touch} c={c}/>}
       <IconButton name="Ellipsis" label={t("cards.manageTab")} press={()=>controls.editTab(target,a.title||a.id)} touch={touch} c={c}/>
     </View>
     {/* Keep the host composer in the screen's provider tree. It owns IME,
@@ -400,6 +403,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   // A file linked in a card opens beside the cards; Paseo itself would leave this screen for the workspace.
   const [file,setFile]=useState<OpenFile|null>(null);
   const [linked,setLinked]=useState<{ref:WorkspaceRef,href:string,side:"left"|"right"}|null>(null);
+  // Chat Finder uses the same half of the screen, so the latest of the two is shown.
+  const [finding,setFinding]=useState<Finding|null>(null);
+  const finderReady=useChatFinderReady();
   const cardRefs=useRef(new Map<string,WorkspaceRef>());
   useEffect(()=>onCardLink((href,card,side)=>{
     const ref=cardRefs.current.get(card);
@@ -616,6 +622,28 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const [bar,setBar]=useState(0);
   const [frameWidth,setFrameWidth]=useState(0);
   const chatHeight=mobile?560:layout.compact||refs.length>columns?420:Math.max(420,page-toolbar-CARD_CHROME);
+  function pick(w:WorkspaceRef,ref:Ref){
+    if(!hasTabs.has(w.key)){
+      setFocused(null);
+      setSelected(old=>({...old,[w.key]:ref.id}));
+      return;
+    }
+    const layout=layouts.get(w.key);
+    const tabId=layout?.open.get(ref.id);
+    if(tabId && layout?.focused!==ref.id){
+      setFocused(null);
+      client.workspaceLayout(w.id).focus(tabId);
+    }
+  }
+  /** A conversation chosen in Chat Finder: its card when there is one, otherwise its own screen. */
+  function openChat(agentId:string){
+    const at=refs.findIndex(w=>w.hostId===finding?.ref.hostId&&byWorkspace.get(w.key)?.some(r=>r.id===agentId));
+    setFinding(null);
+    if(at<0){navigation?.openAgent({agentId,serverId:finding?.ref.hostId??host.id});return}
+    if(agentId===finding?.ref.id)return;
+    pick(refs[at],byWorkspace.get(refs[at].key)!.find(r=>r.id===agentId)!);
+    list.current?.scrollToIndex({index:Math.floor(at/columns),animated:true});
+  }
   function tile(w:WorkspaceRef,row:number,position:number){
     const choices=byWorkspace.get(w.key)??[];
     const layout=layouts.get(w.key);
@@ -631,6 +659,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       usage:percent(info?.used??undefined,info?.maximum??undefined),completed:snapshot?.times.get(w.key),
       engage:()=>{if(choice)setFocused(choice.key)},
       workspaceMenu:()=>setManaging(w),
+      find:finderReady?(ref,name)=>{setFile(null);setFinding({ref,name,side:(position%columns+0.5)/columns>0.5?"left":"right"})}:undefined,
       prefs,touch,chatHeight,
       hidden:order.marks.has("hidden","workspaces",w.key),
       toggleCard:()=>order.marks.toggle("hidden","workspaces",w.key),
@@ -648,19 +677,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
         {choices.map(ref=><Option key={ref.key} item={ref} current={false} pick={()=>{}} c={c} controls={controls}/>)}
       </View>;
     }
-    function pick(ref:Ref){
-      if(!hasTabs.has(w.key)){
-        setFocused(null);
-        setSelected(old=>({...old,[w.key]:ref.id}));
-        return;
-      }
-      const tabId=layout?.open.get(ref.id);
-      if(tabId && layout?.focused!==ref.id){
-        setFocused(null);
-        client.workspaceLayout(w.id).focus(tabId);
-      }
-    }
-    return <Card controls={controls} sessions={choices} pick={pick} groups={order.data?.groups}
+    return <Card controls={controls} sessions={choices} pick={ref=>pick(w,ref)} groups={order.data?.groups}
       c={c} target={r} next={next(r)} navigation={navigation}/>;
   }
   if(order.isPending) return <Text style={{color:c.foreground}}>{t("cards.loadingOrder")}</Text>;
@@ -753,6 +770,11 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     style={{flex:1,backgroundColor:c.surface0}} contentContainerStyle={{padding:6}}
     // A row keeps its place and each card its key, so cards that stay in their row keep their conversation.
     ListHeaderComponent={header} keyExtractor={(row,i)=>columns===1&&row.length?row[0].key:String(i)} keyboardShouldPersistTaps="handled"
+    // Rows far away are not measured yet: go near, then to the row itself.
+    onScrollToIndexFailed={({index:row,averageItemLength})=>{
+      list.current?.scrollToOffset({offset:averageItemLength*row,animated:false});
+      setTimeout(()=>{if(row<rows.length)list.current?.scrollToIndex({index:row,animated:false})},150);
+    }}
     nestedScrollEnabled initialNumToRender={1} windowSize={3} maxToRenderPerBatch={1}
     viewabilityConfig={viewability} onViewableItemsChanged={queue.onViewableItemsChanged}
     renderItem={({item:row,index:at})=><View style={{flexDirection:"row"}}>
@@ -762,7 +784,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       </View>)}
     </View>}/>
     {held && <HeldLabel item={held} position={drag.position} effect={drag.target?effect(planned):t("cards.dragOn")} theme={theme}/>}
-    {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setFile(next);setLinked(null)}}/>}
+    {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setFile(next);setLinked(null);if(next)setFinding(null)}}/>}
+    {finding && !file && <FinderPane finding={finding} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} openChat={openChat} close={()=>setFinding(null)}/>}
     {file && <FilePane file={file} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
       const {path,lineStart,lineEnd}=file;
       if(!isFolder)client.workspaceLayout(file.workspaceId).open({panelId:"paseo/file",params:{path,...(lineStart?{lineStart}:{}),...(lineEnd?{lineEnd}:{})}});

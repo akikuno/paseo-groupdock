@@ -97,7 +97,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../../shared/filters":filtering,
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
-    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./file-pane":{FilePane:"FilePane"},
+    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./file-pane":{FilePane:"FilePane"},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
     "../web":{CARD_ID:"card:",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
     "./order":order,"./status":status,

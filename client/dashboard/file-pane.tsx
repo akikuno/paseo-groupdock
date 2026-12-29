@@ -6,12 +6,13 @@ import {DocumentFrame,HtmlFrame,Icon,Markdown,ScrollView} from "@getpaseo/plugin
 import {useQuery} from "@tanstack/react-query";
 import {listLinkedFolder,loadWordViewer,readLinkedFile} from "../../shared/dashboard/file";
 import {useT} from "../i18n";
-import {useBlobUrl,useEscapeKeyBehindDialogs} from "../web";
+import {useBlobUrl} from "../web";
 import {asText,fileKind,type FileLink} from "./file-link";
 import {findPdfReader} from "./pdf-glide";
+import {SidePane,type Side} from "./side-pane";
 import {wordPage} from "./word";
 
-export type OpenFile=FileLink&{workspaceId:string,directory:string,side:"left"|"right",/** The folder it was chosen in. */from?:OpenFile};
+export type OpenFile=FileLink&{workspaceId:string,directory:string,side:Side,/** The folder it was chosen in. */from?:OpenFile};
 /** Text beyond this is cut: a longer one would stall the cards behind it. */
 const TEXT_LIMIT=300000;
 
@@ -69,7 +70,7 @@ function FolderList({folder,c,choose}:{folder:Folder,c:PluginTheme["colors"],cho
 
 /** A linked file or folder beside the cards, which stay as they are. The arrow opens it in its workspace instead. */
 export function FilePane({file,theme,narrow,escape,show,openInWorkspace,close}:{
-  file:OpenFile,theme:PluginTheme,narrow:boolean,/** Escape closes it, unless it ends something else first. */escape:boolean,
+  file:OpenFile,theme:PluginTheme,narrow:boolean,escape:boolean,
   show:(file:OpenFile)=>void,openInWorkspace:(isFolder:boolean)=>void,close:()=>void
 }){
   const t=useT();
@@ -91,27 +92,14 @@ export function FilePane({file,theme,narrow,escape,show,openInWorkspace,close}:{
       }
     },staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:false,structuralSharing:false});
   const shown=query.data;
-  useEscapeKeyBehindDialogs(escape,close);
-  const button=(name:string,label:string,press:()=>void)=>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press} style={{height:34,paddingHorizontal:8,flexDirection:"row",alignItems:"center",gap:4}}>
-      <Icon name={name} size={16} color={c.foreground}/>
-      {!narrow && <Text style={{color:c.foreground,fontSize:12}}>{label}</Text>}
-    </Pressable>;
-  return <View testID="file-pane" style={{position:"absolute",top:0,bottom:0,[file.side]:0,width:narrow?"100%":"50%",zIndex:3,
-    backgroundColor:c.surface0,borderColor:c.foregroundMuted,[file.side==="left"?"borderRightWidth":"borderLeftWidth"]:narrow?0:2}}>
-    <View style={{flexDirection:"row",alignItems:"center",gap:4,paddingLeft:file.from?4:12,paddingRight:4,backgroundColor:c.surface1,borderBottomWidth:1,borderColor:c.border}}>
-      {file.from && button("ArrowLeft",t("cards.folderBack"),()=>show(file.from!))}
-      <Text numberOfLines={1} ellipsizeMode="head" style={{flex:1,minWidth:0,color:c.foreground,fontSize:13,fontWeight:"600"}}>{file.path}</Text>
-      {button("RefreshCw",t("cards.fileReload"),()=>void query.refetch())}
-      {button("ArrowUpRight",t("cards.openWorkspace"),()=>openInWorkspace(!!shown?.folder))}
-      {button("X",t("cards.fileClose"),close)}
-    </View>
-    <View style={{flex:1,minHeight:0}}>
-      {query.isError?<Text style={{padding:16,color:c.statusDanger}}>{t("cards.fileFailed",{reason:query.error instanceof Error?query.error.message:String(query.error)})}</Text>
+  return <SidePane testID="file-pane" side={file.side} theme={theme} narrow={narrow} escape={escape} close={close} title={path}
+    back={file.from&&{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>show(file.from!)}}
+    actions={[{icon:"RefreshCw",label:t("cards.fileReload"),press:()=>void query.refetch()},
+      {icon:"ArrowUpRight",label:t("cards.openWorkspace"),press:()=>openInWorkspace(!!shown?.folder)}]}>
+    {query.isError?<Text style={{padding:16,color:c.statusDanger}}>{t("cards.fileFailed",{reason:query.error instanceof Error?query.error.message:String(query.error)})}</Text>
         :shown?.Reader?<shown.Reader key={query.dataUpdatedAt} workspaceId={workspaceId} path={path} theme={theme} readBytes={readBytes}/>
         :shown?.folder?<FolderList folder={shown.folder} c={c} choose={next=>show({workspaceId,directory,side:file.side,path:next,from:file})}/>
         :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} bytes={shown.bytes} c={c}/>
         :<Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
-    </View>
-  </View>;
+  </SidePane>;
 }
