@@ -280,3 +280,30 @@ export function useBlobUrl(bytes: Uint8Array | null, type: string): string | nul
   }, [bytes, type]);
   return url;
 }
+
+/** Web: adds these rules to the page while mounted. */
+export function useStyleSheet(css: string): void {
+  useEffect(() => {
+    const page = (globalThis as { document?: Page }).document;
+    if (!IS_WEB || !page || !css) return;
+    const style = page.createElement("style");
+    style.textContent = css;
+    page.head.appendChild(style);
+    return () => style.remove();
+  }, [css]);
+}
+
+/** Web: whether the device has the font, seen from text in it being unlike text in both fallbacks. False on native. */
+export function hasFont(name: string): boolean {
+  if (!IS_WEB) return false;
+  const page = (globalThis as unknown as {
+    document: { createElement(tag: "canvas"): { getContext(type: "2d"): { font: string; measureText(text: string): { width: number } } | null } };
+  }).document;
+  const context = page.createElement("canvas").getContext("2d");
+  if (!context) return false;
+  const width = (font: string) => {
+    context.font = `72px ${font}`;
+    return context.measureText("mmmiiiWWW.,012").width;
+  };
+  return ["monospace", "serif"].every((fallback) => width(`"${name}",${fallback}`) !== width(fallback));
+}

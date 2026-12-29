@@ -2,14 +2,16 @@ import {useCallback,useMemo,useState} from "react";
 import {Image,Pressable,Text,View} from "react-native";
 import type {PluginTheme} from "@getpaseo/plugin";
 import {openExternalUrl,useRpc} from "@getpaseo/plugin/client";
-import {DocumentFrame,HtmlFrame,Icon,Markdown,ScrollView} from "@getpaseo/plugin/client/ui";
+import {DocumentFrame,HtmlFrame,Icon,ScrollView} from "@getpaseo/plugin/client/ui";
 import {useQuery} from "@tanstack/react-query";
 import {listLinkedFolder,loadWordViewer,readLinkedFile} from "../../shared/dashboard/file";
 import {useT} from "../i18n";
 import {useBlobUrl} from "../web";
 import {asText,fileKind,type FileLink} from "./file-link";
 import {findPdfReader} from "./pdf-glide";
-import {SidePane,type Side} from "./side-pane";
+import {LookPanel,MarkdownPage} from "./reader";
+import {PAGES,type Look} from "./reader-look";
+import {SidePane,type PaneSize,type Side} from "./side-pane";
 import {wordPage} from "./word";
 import {downloadCard} from "./download";
 
@@ -35,7 +37,7 @@ function WordDocument({bytes,c,fallback}:{bytes:Uint8Array,c:PluginTheme["colors
   </View>;
 }
 
-function Content({file,bytes,c,fallback}:{file:OpenFile,bytes:Uint8Array,c:PluginTheme["colors"],fallback:React.ReactNode}){
+function Content({file,look,bytes,c,fallback}:{file:OpenFile,look:Look,bytes:Uint8Array,c:PluginTheme["colors"],fallback:React.ReactNode}){
   const t=useT();
   const {kind,type}=fileKind(file.path);
   const url=useBlobUrl(kind==="pdf"||kind==="image"?bytes:null,type);
@@ -50,10 +52,11 @@ function Content({file,bytes,c,fallback}:{file:OpenFile,bytes:Uint8Array,c:Plugi
   // Pages expect a browser's white behind them.
   if(kind==="html")return <View style={{flex:1,backgroundColor:"#fff"}}><HtmlFrame html={text} fill/></View>;
   const shown=text.slice(0,TEXT_LIMIT);
+  const cut=shown.length<text.length && <Text style={{color:kind==="markdown"&&look.page!=="auto"?PAGES[look.page].muted:c.foregroundMuted,paddingTop:12}}>{t("cards.fileCut")}</Text>;
+  if(kind==="markdown")return <MarkdownPage text={shown} look={look} note={cut}/>;
   return <ScrollView style={{flex:1}} contentContainerStyle={{padding:16}}>
-    {kind==="markdown"?<Markdown>{shown}</Markdown>
-      :<Text selectable style={{color:c.foreground,fontFamily:"monospace",fontSize:13,lineHeight:19}}>{shown}</Text>}
-    {shown.length<text.length && <Text style={{color:c.foregroundMuted,paddingTop:12}}>{t("cards.fileCut")}</Text>}
+    <Text selectable style={{color:c.foreground,fontFamily:"monospace",fontSize:13,lineHeight:19}}>{shown}</Text>
+    {cut}
   </ScrollView>;
 }
 
@@ -84,8 +87,8 @@ function Download({hostId,file,theme}:{hostId:string,file:OpenFile,theme:PluginT
   </ScrollView>;
 }
 
-export function FilePane({hostId,file,theme,narrow,escape,show,openInWorkspace,close}:{
-  hostId:string,file:OpenFile,theme:PluginTheme,narrow:boolean,escape:boolean,
+export function FilePane({hostId,file,look,change,size,theme,narrow,escape,show,openInWorkspace,close}:{
+  hostId:string,file:OpenFile,look:Look,change:(change:Partial<Look>)=>void,size:PaneSize,theme:PluginTheme,narrow:boolean,escape:boolean,
   show:(file:OpenFile)=>void,openInWorkspace:(isFolder:boolean)=>void,close:()=>void
 }){
   const t=useT();
@@ -94,6 +97,7 @@ export function FilePane({hostId,file,theme,narrow,escape,show,openInWorkspace,c
   const list=useRpc(listLinkedFolder);
   const {directory,path,workspaceId}=file;
   const [downloading,setDownloading]=useState(false);
+  const [looking,setLooking]=useState(false);
   const readBytes=useCallback(()=>read({directory,path}),[read,directory,path]);
   // PDF Glide reads the file itself, page by page. Without it, PDFs open in the browser's own viewer.
   const query=useQuery({queryKey:["agent-dashboard","file",hostId,workspaceId,directory,path],
@@ -113,16 +117,19 @@ export function FilePane({hostId,file,theme,narrow,escape,show,openInWorkspace,c
       }
     },staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:false,structuralSharing:false});
   const shown=query.data;
+  const readable=!downloading&&!!shown?.bytes&&fileKind(path).kind==="markdown";
+  const styling=looking&&readable;
   const fallback=<Download key={query.dataUpdatedAt} hostId={hostId} file={file} theme={theme}/>;
-  return <SidePane testID="file-pane" side={file.side} theme={theme} narrow={narrow} escape={escape} close={close} title={path}
+  return <SidePane testID="file-pane" over={styling?escape=><LookPanel look={look} change={change} escape={escape} close={()=>setLooking(false)} c={c}/>:undefined} side={file.side} size={size} theme={theme} narrow={narrow} escape={escape} close={close} title={path}
     back={downloading?{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>setDownloading(false)}:file.from&&{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>show(file.from!)}}
-    actions={[...(!downloading&&!shown?.folder&&!shown?.binary&&!query.isError?[{icon:"Download",label:t("cards.download"),press:()=>setDownloading(true)}]:[]),
+    actions={[...(readable?[{icon:"ALargeSmall",label:t("cards.reader"),press:()=>setLooking(on=>!on)}]:[]),
+      ...(!downloading&&!shown?.folder&&!shown?.binary&&!query.isError?[{icon:"Download",label:t("cards.download"),press:()=>setDownloading(true)}]:[]),
       {icon:"RefreshCw",label:t("cards.fileReload"),press:()=>{setDownloading(false);void query.refetch()}},
       {icon:"ArrowUpRight",label:t("cards.openWorkspace"),press:()=>openInWorkspace(!!shown?.folder)}]}>
     {downloading||shown?.binary||query.isError?fallback
         :shown?.Reader?<shown.Reader key={query.dataUpdatedAt} workspaceId={workspaceId} path={path} theme={theme} readBytes={readBytes}/>
         :shown?.folder?<FolderList folder={shown.folder} c={c} choose={next=>show({workspaceId,directory,side:file.side,path:next,from:file})}/>
-        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} bytes={shown.bytes} c={c} fallback={fallback}/>
+        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} look={look} bytes={shown.bytes} c={c} fallback={fallback}/>
         :<Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
   </SidePane>;
 }

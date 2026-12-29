@@ -12,6 +12,7 @@ import {SearchField} from "./search";
 import {UsageModal,meterColor} from "./usage";
 import {FilePane,type OpenFile} from "./file-pane";
 import {parseFileLink} from "./file-link";
+import {useLook} from "./reader";
 import {FinderPane,type Finding} from "./finder-pane";
 import {useChatFinderReady} from "./chat-finder";
 import {DragLabel,DropBar,useCardDrag} from "./drag";
@@ -49,7 +50,9 @@ type Ref = Exclude<Parameters<typeof useAgent>[0],string>;
 const layoutSettings=defineSettings({id:"tile-layout",scope:"device",version:1,
   schema:z.object({columns:z.number().int().min(1).optional(),hiddenTabs:z.array(z.string()).optional(),
     tabOrder:z.record(z.string(),z.array(z.string())).optional(),
-    aliases:z.record(z.string(),z.string()).optional()})});
+    aliases:z.record(z.string(),z.string()).optional(),
+    /** Part of the screen for a file or Chat Finder beside the cards; null for the usual half. */
+    paneShare:z.number().min(0).max(1).nullable().optional()})});
 
 type WorkspaceRef=Exclude<Parameters<typeof useWorkspace>[0],string>;
 type Colors=PluginScreenProps["theme"]["colors"];
@@ -459,6 +462,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const saving=useRef(false);
   const [saves,setSaves]=useState(0);
   const prefs:Prefs=settings.status==="ready"?settings.values:{};
+  const [chosenPane,setChosenPane]=useState<number|null>();
   const [manage,setManage]=useState(false);
   const [dialog,setDialog]=useState<{ref:Ref,title:string,workspace:string}|null>(null);
   const name=useRef("");
@@ -494,17 +498,21 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     } catch {setSaveError(true);return false}
     finally {saving.current=false;setSaves(n=>n+1)}
   }
-  // Show a new column count at once. Save the latest one when no other save is
+  // Show a new column count or pane width at once. Save the latest ones when no other save is
   // running, once per settings revision so a failing save does not repeat.
   const revision=settings.status==="ready"?settings.revision:undefined;
   const tried=useRef("");
   useEffect(()=>{
-    if(chosen===null||settings.status!=="ready"||saving.current||settings.values.columns===chosen)return;
-    const attempt=JSON.stringify([chosen,revision]);
+    if(settings.status!=="ready"||saving.current)return;
+    const change:Partial<Prefs>={};
+    if(chosen!==null&&chosen!==settings.values.columns)change.columns=chosen;
+    if(chosenPane!==undefined&&chosenPane!==(settings.values.paneShare??null))change.paneShare=chosenPane;
+    if(!Object.keys(change).length)return;
+    const attempt=JSON.stringify([change,revision]);
     if(tried.current===attempt)return;
     tried.current=attempt;
-    void save({columns:chosen});
-  },[chosen,revision,saves,settings.status]);
+    void save(change);
+  },[chosen,chosenPane,revision,saves,settings.status]);
   const toggle=(keys:string[]=[],key:string)=>keys.includes(key)?keys.filter(k=>k!==key):[...keys,key];
   const mobile=layout.platform==="ios"||layout.platform==="android";
   const touch=mobile||layout.compact;
@@ -725,6 +733,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const [toolbar,setToolbar]=useState(0);
   const [bar,setBar]=useState(0);
   const [frameWidth,setFrameWidth]=useState(0);
+  const [look,changeLook]=useLook();
+  const paneSize={frame:frameWidth,share:(chosenPane===undefined?prefs.paneShare:chosenPane)??undefined,choose:(share?:number)=>setChosenPane(share??null)};
   const chatHeight=phone?Math.max(120,page-toolbar-86):mobile?560:refs.length>columns?420:Math.max(420,page-toolbar-CARD_CHROME);
   function pick(w:WorkspaceRef,ref:Ref){
     if(!hasTabs.has(w.key)){
@@ -933,8 +943,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     </View>}/>}
     {held && <HeldLabel item={held} position={drag.position} effect={drag.target?effect(planned):t("cards.dragOn")} theme={theme}/>}
     {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setFile(next);setLinked(null);if(next)setFinding(null)}}/>}
-    {finding && !file && <FinderPane finding={finding} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} openChat={openChat} close={()=>setFinding(null)}/>}
-    {file && <FilePane key={JSON.stringify([host.id,file.workspaceId,file.path])} hostId={host.id} file={file} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
+    {finding && !file && <FinderPane finding={finding} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} openChat={openChat} close={()=>setFinding(null)}/>}
+    {file && <FilePane key={JSON.stringify([host.id,file.workspaceId,file.path])} hostId={host.id} file={file} look={look} change={changeLook} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
       const {path,lineStart,lineEnd}=file;
       if(!isFolder)client.workspaceLayout(file.workspaceId).open({panelId:"paseo/file",params:{path,...(lineStart?{lineStart}:{}),...(lineEnd?{lineEnd}:{})}});
       navigation?.openWorkspace({workspaceId:file.workspaceId,serverId:host.id});
