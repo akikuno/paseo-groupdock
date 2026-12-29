@@ -160,6 +160,8 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     assert.equal(selected.props.accessibilityState.selected,true);
     assert.equal(selected.props.children.props.style.color,foreground);
     assert.equal(screen.props.initialNumToRender,1);
+    // Otherwise text of a card cannot be selected on Android.
+    assert.equal(screen.props.removeClippedSubviews,false);
     assert.equal(screen.props.maxToRenderPerBatch,1);
     const tiles=()=>{const {data,renderItem}=render().props;return data.map((item,index)=>renderItem({item,index}))};
     const cardAt=(i=0)=>tiles()[i].props.children[0];

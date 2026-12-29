@@ -933,6 +933,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       list.current?.scrollToOffset({offset:averageItemLength*row,animated:false});
       setTimeout(()=>{if(row<rows.length)list.current?.scrollToIndex({index:row,animated:false})},150);
     }}
+    // On Android a long press does not select text that was taken out of the window and put back.
+    removeClippedSubviews={false}
     nestedScrollEnabled initialNumToRender={1} windowSize={3} maxToRenderPerBatch={1}
     viewabilityConfig={viewability} onViewableItemsChanged={queue.onViewableItemsChanged}
     renderItem={({item:row,index:at})=><View style={{flexDirection:"row"}}>

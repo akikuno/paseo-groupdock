@@ -65,6 +65,8 @@ export function CardPager({cards,at,settle,load,render}:{
     {/* Paseo's own list: on a phone it also keeps a swipe on it from opening the sidebar. */}
     {width>0 && <FlatList<WorkspaceRef> key={width} ref={list} horizontal pagingEnabled data={cards} keyExtractor={w=>w.key} initialScrollIndex={at}
       getItemLayout={(_,index)=>({length:width,offset:width*index,index})} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={1}
+      // Android would take the cards beside the screen out of the window, and a long press no longer selects text that was.
+      removeClippedSubviews={false}
       showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" directionalLockEnabled nestedScrollEnabled style={{flex:1}}
       onScrollBeginDrag={()=>clearTimeout(timer.current)} onMomentumScrollBegin={()=>clearTimeout(timer.current)}
       onMomentumScrollEnd={event=>arrive(event.nativeEvent.contentOffset.x)}
