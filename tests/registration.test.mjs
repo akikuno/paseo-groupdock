@@ -97,13 +97,13 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../../shared/filters":filtering,
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
-    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./file-pane":{FilePane:"FilePane"},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
-    "../web":{CARD_ID:"card:",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{}},
+    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./file-pane":{FilePane:"FilePane"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss"},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
+    "../web":{CARD_ID:"card:",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
     "./order":order,"./status":status,
     "./tabs":tabs,"../../shared/dashboard/usage":{},"../../shared/dashboard/summary":{},"../../shared/dashboard/order":{},"../../shared/dashboard/schedules":{},
     "@getpaseo/plugin/client/ui":{
-    useToast:()=>({show(){}}),Modal:{Content:"Content"},TextInput:"TextInput",FlatList:"FlatList",Icon:"Icon",SidebarRow:"SidebarRow",ComposerPill:"ComposerPill",AgentChat:()=>null
+    useToast:()=>({show(){}}),Modal:{Content:"Content"},ScrollView:"ScrollView",TextInput:"TextInput",FlatList:"FlatList",Icon:"Icon",SidebarRow:"SidebarRow",ComposerPill:"ComposerPill",AgentChat:()=>null
   }};
   new Function("require","exports",outputText)(id=>modules[id]??{},exports);
   const items = new Map();
@@ -163,7 +163,9 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     assert.equal(screen.props.maxToRenderPerBatch,1);
     const tiles=()=>{const {data,renderItem}=render().props;return data.map((item,index)=>renderItem({item,index}))};
     const cardAt=(i=0)=>tiles()[i].props.children[0];
-    const parts=(i=0)=>{const card=cardAt(i);return card.type(card.props).props.children};
+    const parts=(i=0)=>{const card=cardAt(i),start=slot,view=card.type(card.props);
+      values.length=slot=start; // Forget the state of the card itself.
+      return view.props.children};
     const timeline=(i=0)=>{
       const child=parts(i).at(-2).props.children.props.children;
       const start=slot;
@@ -211,7 +213,28 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
         assert.equal(chat.props.agentId,ref.id);
         assert.equal(chat.props.hostId,ref.hostId);
         assert.equal(chat.props.composer.controls,"all");
-        parts(i).at(-2).props.onTouchStart();
+        const body=parts(i).at(-2).props;
+        const nativeScroll=[];
+        const gridRef=render().props.ref;
+        const previous=gridRef.current;
+        gridRef.current={setNativeProps:({scrollEnabled})=>nativeScroll.push(scrollEnabled)};
+        body.onTouchStart();
+        assert.equal(render().props.scrollEnabled,platform==="web");
+        body.onTouchEnd({nativeEvent:{touches:[{}]}});
+        assert.equal(render().props.scrollEnabled,platform==="web");
+        if(i===0)body.onTouchEnd({nativeEvent:{touches:[]}});
+        else body.onTouchCancel();
+        assert.equal(render().props.scrollEnabled,true);
+        assert.deepEqual(nativeScroll,platform==="web"?[]:[false,true]);
+        // A second finger must not unlock the grid. A fresh swipe on a
+        // header must recover even if a disappearing chat missed touchEnd.
+        body.onTouchStart();
+        const capture=root().props.children.props.onStartShouldSetResponderCapture;
+        assert.equal(capture({nativeEvent:{touches:[{},{}]}}),false);
+        assert.equal(render().props.scrollEnabled,platform==="web");
+        assert.equal(capture({nativeEvent:{touches:[{}]}}),false);
+        assert.equal(render().props.scrollEnabled,true);
+        gridRef.current=previous;
         assert.equal(Array.isArray(root().props.children),false);
         assert.equal(timeline(i).props.agentId,ref.id);
         assert.ok(parts(i).at(-2).props.style.height>=(platform==="web"?400:540));

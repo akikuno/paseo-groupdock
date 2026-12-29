@@ -62,7 +62,9 @@ Selecciona **GroupDock** encima de la lista de la barra lateral para ver todos l
 - **Mismo orden que la barra lateral:** grupos, estrellas, fijados y ocultos coinciden, y los cambios van en ambos sentidos. Arrastra una tarjeta por su título, o por su agarre en pantallas táctiles, para reordenar espacios de trabajo y proyectos o mover un proyecto a otro grupo.
 - **Encontrar:** filtra por estado y grupo, busca, elige cualquier número de columnas u ordena por última finalización. Ese orden solo cambia al actualizarlo.
 - **Archivos:** en la web y en la app de escritorio, un enlace a un archivo se abre junto a las tarjetas: HTML, PDF, Word (.docx, .docm), imágenes, Markdown y texto de hasta 30 MB. Una flecha lo abre en su espacio de trabajo. Un enlace a una carpeta muestra sus archivos. El archivo se lee en el host solo al pulsar su enlace. Los PDF se abren con PDF Glide si ese plugin (0.21.0 o posterior) está activo en el host; si no, con el visor del navegador.
+- **Conversaciones nuevas:** inicia una en la tarjeta con el proveedor que elijas: en una tarjeta vacía o con + junto a las pestañas. Aparece el editor de mensajes de Paseo, donde puedes cambiar el modelo y el modo antes del primer mensaje. Al pulsar la ruta bajo una conversación aparecen las del espacio de trabajo para cambiar entre ellas.
 - **Búsqueda:** con Chat Finder 0.2.0 o posterior en el mismo host, la lupa de cada tarjeta busca en su conversación, o en todas, junto a las tarjetas.
+- **En un teléfono:** una tarjeta ocupa toda la pantalla. Desliza hacia los lados para pasar a la siguiente, arriba y abajo para recorrer la conversación, o pulsa la posición (3/12) para ver la lista de tarjetas. Allí las tarjetas se reordenan en la barra lateral.
 - **De un vistazo:** estado, próxima ejecución programada, uso del contexto y límites de uso semanales.
 - Las tarjetas están en inglés y japonés. En los demás idiomas se muestran en inglés.
 

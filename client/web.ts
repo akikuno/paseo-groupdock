@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { Linking, Platform, type View, type ViewStyle } from "react-native";
+import { BackHandler, Linking, Platform, type View, type ViewStyle } from "react-native";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface DomElement {
@@ -67,6 +67,18 @@ export function useEscapeKeyBehindDialogs(active: boolean, onEscape: () => void)
     return () => window.removeEventListener("keydown", look, true);
   }, [active]);
   useEscapeKey(active, () => { if (!dialog.current) onEscape(); });
+}
+
+/** Closes something opened over the cards with Escape or, on Android, with the back button instead of leaving the screen. */
+export function useDismiss(close: () => void, escape = true): void {
+  useEscapeKeyBehindDialogs(escape, close);
+  const latest = useRef(close);
+  latest.current = close;
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => { latest.current(); return true; });
+    return () => back.remove();
+  }, []);
 }
 
 export async function openExternal(url: string): Promise<void> {

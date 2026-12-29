@@ -3,7 +3,7 @@ import {Pressable,Text,View} from "react-native";
 import type {PluginTheme} from "@getpaseo/plugin";
 import {Icon} from "@getpaseo/plugin/client/ui";
 import {useT} from "../i18n";
-import {useEscapeKeyBehindDialogs} from "../web";
+import {useDismiss} from "../web";
 
 export type Side="left"|"right";
 export type PaneAction={icon:string,label:string,press:()=>void};
@@ -15,9 +15,9 @@ export function SidePane({testID,side,theme,narrow,escape,title,back,actions=[],
 }){
   const t=useT();
   const c=theme.colors;
-  useEscapeKeyBehindDialogs(escape,close);
+  useDismiss(close,escape);
   const button=({icon,label,press}:PaneAction)=>
-    <Pressable key={icon} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={{height:34,paddingHorizontal:8,flexDirection:"row",alignItems:"center",gap:4}}>
+    <Pressable key={icon} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={{height:narrow?46:34,minWidth:narrow?44:undefined,justifyContent:"center",paddingHorizontal:8,flexDirection:"row",alignItems:"center",gap:4}}>
       <Icon name={icon} size={16} color={c.foreground}/>
       {!narrow && <Text style={{color:c.foreground,fontSize:12}}>{label}</Text>}
     </Pressable>;

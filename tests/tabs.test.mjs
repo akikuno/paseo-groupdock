@@ -13,7 +13,8 @@ test("unvisited workspace shows its main conversation without restoring Advisor 
     assert.deepEqual(agents.filter(a=>isMainConversation(a,owners)),[root]);
   }
   assert.equal(isMainConversation({...root,background:true},owners),false);
-  assert.equal(isMainConversation({...root,status:"closed"},owners),false);
+  // Not loaded, but still a conversation of the workspace.
+  assert.equal(isMainConversation({...root,status:"closed"},owners),true);
   assert.equal(isMainConversation({...child,parentAgent:null},owners),false);
   assert.equal(isMainConversation({...child,parentAgent:{key:"external",hostId:"host"}},owners),true);
 });

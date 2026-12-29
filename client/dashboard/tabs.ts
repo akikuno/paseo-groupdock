@@ -2,9 +2,10 @@ import type {PluginWorkspaceLayout,PluginWorkspaceLayoutState,WorkspaceRef} from
 import type {PluginAgentSnapshot} from "@getpaseo/plugin";
 
 // The native layout can be empty until the first workspace visit on a device.
-// Reconstruct only main conversations, never the entire agent history.
+// Reconstruct only main conversations, never the entire agent history. A closed one is only not loaded
+// (after a restart of Paseo, for example): Paseo opens a tab for it too, and it goes on when it is shown.
 export function isMainConversation(a:PluginAgentSnapshot,owners:ReadonlyMap<string,string>){
-  if(a.background || a.status==="closed")return false;
+  if(a.background)return false;
   if(!a.parentAgentId && !a.parentAgent)return true;
   if(!a.parentAgent)return false;
   const owner=owners.get(a.parentAgent.key);
