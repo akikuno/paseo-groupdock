@@ -50,6 +50,12 @@ GroupDock stores its settings separately, so it starts without your Sidebar+ gro
 cp -r ~/.paseo/plugin-settings/sidebar-plus ~/.paseo/plugin-settings/paseo-groupdock
 ```
 
+## Card controls
+
+Drag an agent tab onto another tab within a card to reorder it. You can also right-click the tab to move it left or right. On a phone, select the tab and tap ⋯. The order stays on this device and leaves the regular workspace tabs unchanged.
+
+On desktop and web, open a ZIP or another file without a preview from chat to see the download button. For files with previews, use the download icon above the preview. Enable Paseo Large Download on the same host to handle transfers. GroupDock follows the Paseo language setting.
+
 ## Data
 
 Groups, stars, hidden items, order, and display preferences are saved on the Paseo host and shared by its devices. Filters and collapsed state stay on each device. Removing the plugin deletes its saved settings. The number of card columns, tab names, and hidden tabs stay on each device. GroupDock contacts no service outside Paseo; see [Data access](./OVERVIEW.md#data-access).

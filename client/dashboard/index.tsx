@@ -28,7 +28,7 @@ import {defineSettings} from "@getpaseo/plugin";
 import {z} from "zod";
 import {useQuery} from "@tanstack/react-query";
 import {weeklyUsage} from "../../shared/dashboard/usage";
-import {isMainConversation,tabStore} from "./tabs";
+import {bindTab,isMainConversation,moveTab,tabOrder,tabStore} from "./tabs";
 import {createChatQueue} from "./chat-queue";
 import {completions,summaries} from "../../shared/dashboard/summary";
 import {upcoming} from "../../shared/dashboard/schedules";
@@ -48,6 +48,7 @@ import type {Order} from "../../shared/dashboard/order";
 type Ref = Exclude<Parameters<typeof useAgent>[0],string>;
 const layoutSettings=defineSettings({id:"tile-layout",scope:"device",version:1,
   schema:z.object({columns:z.number().int().min(1).optional(),hiddenTabs:z.array(z.string()).optional(),
+    tabOrder:z.record(z.string(),z.array(z.string())).optional(),
     aliases:z.record(z.string(),z.string()).optional()})});
 
 type WorkspaceRef=Exclude<Parameters<typeof useWorkspace>[0],string>;
@@ -96,6 +97,7 @@ type Controls={
   usage:number|null,completed?:number,prefs:Prefs,editTab:(ref:Ref,title:string)=>void,
   toggleCard:()=>void, hidden:boolean, touch:boolean, chatHeight:number, find?:(ref:Ref,name:string)=>void, workspaceMenu:()=>void, engage:()=>void,
   chatTouch:(active:boolean)=>void,
+  reorder:(from:string,to:string)=>void,
   /** Phone: the card fills the screen, and this puts the way to the other cards around its address. */
   bar?:(address?:React.ReactNode)=>React.ReactNode, jumping:boolean, stopJump:()=>void,
   /** Phone: mounted beside the card on the screen, not seen yet. */
@@ -103,21 +105,20 @@ type Controls={
   /** Shows a conversation just started in this card. Absent for a workspace of another host. */
   started?:(agentId:string)=>void
 };
-function Option({item,current,pick,c,controls,placed}:{item:Ref,current:boolean,pick:(r:Ref)=>void,c:Colors,controls:Controls,placed?:(x:number)=>void}){
+function Option({item,current,pick,c,controls,placed,scope}:{item:Ref,current:boolean,pick:(r:Ref)=>void,c:Colors,controls:Controls,placed?:(x:number)=>void,scope?:object}){
   const t=useT();
   const agent=useAgent(item);
-  const last=useRef(0);
   const title=agent?.title||t("cards.untitled");
   const shown=controls.prefs.aliases?.[item.key]||title;
   const open=()=>controls.editTab(item,title);
-  const context={onContextMenu:(event:{preventDefault:()=>void})=>{event.preventDefault();open()}};
+  const context={onContextMenu:(event:{preventDefault:()=>void,nativeEvent?:{button?:number,pointerType?:string}})=>{
+    event.preventDefault();
+    // Mobile browsers can synthesize a context menu after a long touch.
+    if(event.nativeEvent?.button===2 && event.nativeEvent.pointerType!=="touch")open();
+  }};
   const hidden=controls.prefs.hiddenTabs?.includes(item.key);
-  return <Pressable {...context} accessibilityRole="button" accessibilityState={{selected:current}} onLayout={event=>placed?.(event.nativeEvent.layout.x)}
-    onLongPress={open} onPress={()=>{
-      const now=Date.now();
-      if(hidden || now-last.current<400){last.current=0;open();return}
-      last.current=now;pick(item);
-    }}
+  return <Pressable {...context} ref={node=>{if(scope)bindTab(node,scope,item.id,controls.reorder)}} accessibilityRole="button" accessibilityState={{selected:current}} onLayout={event=>placed?.(event.nativeEvent.layout.x)}
+    onPress={()=>hidden?open():pick(item)}
     style={{maxWidth:185,paddingHorizontal:8,justifyContent:"center",height:controls.touch?42:30,borderBottomWidth:2,borderBottomColor:current?c.foreground:c.border}}>
     <Text numberOfLines={1} style={{fontSize:13,color:current?c.foreground:c.foregroundMuted,fontWeight:current?"600":"400"}}>
       {hidden?t("cards.hiddenTab",{name:shown}):shown}
@@ -263,7 +264,7 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
     <View testID="card-tabs" style={{flexDirection:"row",alignItems:"center",gap:8}}>
       <ScrollView ref={strip} horizontal nestedScrollEnabled keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
         style={{height:touch?42:30,flex:1}}>
-        {sessions.map(r=><Option controls={controls} key={r.key} item={r} current={r.key===target.key} c={c} pick={pick}
+        {sessions.map(r=><Option controls={controls} scope={sessions.length>1?strip:undefined} key={r.key} item={r} current={r.key===target.key} c={c} pick={pick}
           placed={x=>{places.current.set(r.key,x);if(r.key===target.key)reveal(r.key)}}/>)}
       </ScrollView>
       {controls.started && <IconButton name="Plus" label={t("cards.startChat")} press={()=>setStarting(!starting)} touch={touch} c={c}/>}
@@ -459,7 +460,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const [saves,setSaves]=useState(0);
   const prefs:Prefs=settings.status==="ready"?settings.values:{};
   const [manage,setManage]=useState(false);
-  const [dialog,setDialog]=useState<{ref:Ref,title:string}|null>(null);
+  const [dialog,setDialog]=useState<{ref:Ref,title:string,workspace:string}|null>(null);
   const name=useRef("");
   const [managing,setManaging]=useState<WorkspaceRef|null>(null);
   const [more,setMore]=useState<WorkspaceRef|null>(null);
@@ -606,12 +607,19 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     groupBy:a=>a.workspace.key
   });
   const mainByWorkspace=new Map(main.map(g=>[g.key,g.items]));
+  const orderedIds=(key:string)=>tabOrder(mainByWorkspace.get(key)?.map(r=>r.id)??Array.from(layouts.get(key)?.open.keys()??[]),prefs.tabOrder?.[key]);
   const byWorkspace=new Map(sessions.map(g=>{
     const refs=new Map(g.items.map(r=>[r.id,r]));
-    const ids=mainByWorkspace.get(g.key)?.map(r=>r.id)??Array.from(layouts.get(g.key)?.open.keys()??[]);
+    const ids=orderedIds(g.key);
     const ordered=ids.flatMap(id=>refs.get(id)??[]);
     return [g.key,ordered] as const;
   }));
+  async function reorder(key:string,from:string,to:string){
+    const ids=orderedIds(key);
+    const next=moveTab(ids,(byWorkspace.get(key)??[]).map(r=>r.id),from,to);
+    if(next===ids)return false;
+    return save({tabOrder:{...prefs.tabOrder,[key]:next}});
+  }
   const [snapshot,setSnapshot]=useState<ReturnType<typeof freezeOrder>|null>(null);
   const byCompletion=snapshot!==null;
   const [refreshing,setRefreshing]=useState(false);
@@ -769,7 +777,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
         if(hasTabs.has(w.key))client.workspaceLayout(w.id).open({panelId:"paseo/agent",params:{agentId}});
         else setSelected(old=>({...old,[w.key]:agentId}));
       }:undefined,
-      editTab:(ref,title)=>{name.current=prefs.aliases?.[ref.key]??title;setDialog({ref,title})}
+      reorder:(from,to)=>void reorder(w.key,from,to),
+      editTab:(ref,title)=>{name.current=prefs.aliases?.[ref.key]??title;setDialog({ref,title,workspace:w.key})}
     };
     const r=choice;
     if(!r){
@@ -925,7 +934,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     {held && <HeldLabel item={held} position={drag.position} effect={drag.target?effect(planned):t("cards.dragOn")} theme={theme}/>}
     {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setFile(next);setLinked(null);if(next)setFinding(null)}}/>}
     {finding && !file && <FinderPane finding={finding} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} openChat={openChat} close={()=>setFinding(null)}/>}
-    {file && <FilePane file={file} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
+    {file && <FilePane key={JSON.stringify([host.id,file.workspaceId,file.path])} hostId={host.id} file={file} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
       const {path,lineStart,lineEnd}=file;
       if(!isFolder)client.workspaceLayout(file.workspaceId).open({panelId:"paseo/file",params:{path,...(lineStart?{lineStart}:{}),...(lineEnd?{lineEnd}:{})}});
       navigation?.openWorkspace({workspaceId:file.workspaceId,serverId:host.id});
@@ -951,7 +960,10 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   </React.Fragment>;
   if(!dialog) return <React.Fragment>{grid}</React.Fragment>;
   const {ref,title}=dialog;
+  const tabs=byWorkspace.get(dialog.workspace)??[];
+  const tabIndex=tabs.findIndex(tab=>tab.key===ref.key);
   const close=()=>setDialog(current=>current===dialog?null:current);
+  const shift=async(index:number)=>{if(tabIndex>=0&&tabs[index]&&await reorder(dialog.workspace,ref.id,tabs[index].id))close()};
   const change=async(patch:Partial<Prefs>)=>{if(await save(patch))close()};
   const alias=(value:string)=>{
     const aliases={...prefs.aliases};
@@ -973,6 +985,10 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
         {button(t("cards.saveTabName"),()=>alias(name.current))}
         {button(t("cards.restoreName"),()=>alias(""))}
         {button(prefs.hiddenTabs?.includes(ref.key)?t("cards.showTab"):t("cards.hideTab"),()=>change({hiddenTabs:toggle(prefs.hiddenTabs,ref.key)}))}
+        {tabs.length>1&&tabIndex>=0&&<View style={{flexDirection:"row",flexWrap:"wrap"}}>
+          {button(t("cards.moveEarlier"),()=>shift(tabIndex-1),tabIndex===0)}
+          {button(t("cards.moveLater"),()=>shift(tabIndex+1),tabIndex===tabs.length-1)}
+        </View>}
         {saveError&&<Text style={{color:c.statusDanger}}>{t("cards.saveFailed")}</Text>}
       </Modal.Content>
     </Modal>

@@ -1,6 +1,46 @@
 import type {PluginWorkspaceLayout,PluginWorkspaceLayoutState,WorkspaceRef} from "@getpaseo/plugin/client";
 import type {PluginAgentSnapshot} from "@getpaseo/plugin";
 
+export function tabOrder(ids:readonly string[],saved:readonly string[]=[]){
+  const rest=new Set(ids);
+  return [...saved.filter(id=>rest.delete(id)),...rest];
+}
+
+/** Move visible tabs only. Hidden and filtered conversations keep their slots. */
+export function moveTab(order:string[],visible:string[],from:string,to:string){
+  const shown=new Set(visible),next=order.filter(id=>shown.has(id));
+  const i=next.indexOf(from),j=next.indexOf(to);
+  if(i<0||j<0||i===j)return order;
+  next.splice(i,1);next.splice(j,0,from);
+  let k=0;
+  return order.map(id=>shown.has(id)?next[k++]:id);
+}
+
+// React Native Web filters drag props on Pressable. Bind on its DOM node only.
+type Drag={preventDefault():void;stopPropagation():void;dataTransfer?:{setData(type:string,value:string):void}};
+type Node={draggable:boolean;style:{outline:string};ondragstart:((e:Drag)=>void)|null;
+  ondragover:((e:Drag)=>void)|null;ondragleave:(()=>void)|null;ondragend:(()=>void)|null;ondrop:((e:Drag)=>void)|null};
+let active:{scope:object,id:string}|null=null;
+export function bindTab(node:unknown,scope:object,id:string,move:(from:string,to:string)=>void){
+  const el=node as Node;
+  if(!el||!("draggable" in el))return;
+  el.draggable=true;
+  el.ondragstart=e=>{e.stopPropagation();active={scope,id};e.dataTransfer?.setData("application/x-groupdock-tab","tab")};
+  el.ondragover=e=>{
+    if(active?.scope!==scope||active.id===id)return;
+    e.preventDefault();el.style.outline="2px solid currentColor";
+  };
+  el.ondragleave=()=>{el.style.outline=""};
+  el.ondragend=()=>{active=null;el.style.outline=""};
+  el.ondrop=e=>{
+    el.style.outline="";
+    if(active?.scope!==scope)return;
+    e.preventDefault();e.stopPropagation();
+    const from=active.id;active=null;
+    if(from!==id)move(from,id);
+  };
+}
+
 // The native layout can be empty until the first workspace visit on a device.
 // Reconstruct only main conversations, never the entire agent history. A closed one is only not loaded
 // (after a restart of Paseo, for example): Paseo opens a tab for it too, and it goes on when it is shown.

@@ -11,18 +11,19 @@ import {asText,fileKind,type FileLink} from "./file-link";
 import {findPdfReader} from "./pdf-glide";
 import {SidePane,type Side} from "./side-pane";
 import {wordPage} from "./word";
+import {downloadCard} from "./download";
 
 export type OpenFile=FileLink&{workspaceId:string,directory:string,side:Side,/** The folder it was chosen in. */from?:OpenFile};
 /** Text beyond this is cut: a longer one would stall the cards behind it. */
 const TEXT_LIMIT=300000;
 
-function WordDocument({bytes,c}:{bytes:Uint8Array,c:PluginTheme["colors"]}){
+function WordDocument({bytes,c,fallback}:{bytes:Uint8Array,c:PluginTheme["colors"],fallback:React.ReactNode}){
   const t=useT();
   const load=useRpc(loadWordViewer);
   const viewer=useQuery({queryKey:["agent-dashboard","word-viewer"],queryFn:()=>load({}),staleTime:Infinity,retry:1});
   const html=useMemo(()=>viewer.data&&wordPage(viewer.data,bytes,c.surface0),[viewer.data,bytes,c.surface0]);
   const [state,setState]=useState<"loading"|"ready"|"failed">("loading");
-  if(state==="failed"||viewer.isError)return <Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileBinary")}</Text>;
+  if(state==="failed"||viewer.isError)return fallback;
   return <View style={{flex:1}}>
     {state==="loading" && <Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
     {html && <HtmlFrame testID="word-document" html={html} fill onMessage={message=>{
@@ -34,15 +35,17 @@ function WordDocument({bytes,c}:{bytes:Uint8Array,c:PluginTheme["colors"]}){
   </View>;
 }
 
-function Content({file,bytes,c}:{file:OpenFile,bytes:Uint8Array,c:PluginTheme["colors"]}){
+function Content({file,bytes,c,fallback}:{file:OpenFile,bytes:Uint8Array,c:PluginTheme["colors"],fallback:React.ReactNode}){
   const t=useT();
   const {kind,type}=fileKind(file.path);
   const url=useBlobUrl(kind==="pdf"||kind==="image"?bytes:null,type);
   const text=useMemo(()=>kind==="pdf"||kind==="image"||kind==="word"?null:asText(bytes),[bytes,kind]);
+  const [failed,setFailed]=useState(false);
+  if(failed)return fallback;
   if(kind==="pdf")return url?<DocumentFrame url={url}/>:null;
-  if(kind==="image")return url?<Image source={{uri:url}} resizeMode="contain" style={{flex:1,margin:12}}/>:null;
-  if(kind==="word")return <WordDocument bytes={bytes} c={c}/>;
-  if(text===null)return <Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileBinary")}</Text>;
+  if(kind==="image")return url?<Image source={{uri:url}} onError={()=>setFailed(true)} resizeMode="contain" style={{flex:1,margin:12}}/>:null;
+  if(kind==="word")return <WordDocument bytes={bytes} c={c} fallback={fallback}/>;
+  if(text===null)return fallback;
   // Same isolation as Paseo's own HTML preview: scripts run, but without network, storage or navigation.
   // Pages expect a browser's white behind them.
   if(kind==="html")return <View style={{flex:1,backgroundColor:"#fff"}}><HtmlFrame html={text} fill/></View>;
@@ -69,8 +72,20 @@ function FolderList({folder,c,choose}:{folder:Folder,c:PluginTheme["colors"],cho
 }
 
 /** A linked file or folder beside the cards, which stay as they are. The arrow opens it in its workspace instead. */
-export function FilePane({file,theme,narrow,escape,show,openInWorkspace,close}:{
-  file:OpenFile,theme:PluginTheme,narrow:boolean,escape:boolean,
+function Download({hostId,file,theme}:{hostId:string,file:OpenFile,theme:PluginTheme}){
+  const t=useT();
+  const {workspaceId,directory,path}=file;
+  const q=useQuery({queryKey:["groupdock","download",hostId,workspaceId,directory,path],
+    queryFn:()=>downloadCard(hostId,workspaceId,directory,path),retry:false,gcTime:0,refetchOnWindowFocus:false});
+  const data=q.data;
+  return <ScrollView style={{flex:1}} contentContainerStyle={{flexGrow:1,padding:20,justifyContent:"center"}}>
+    {data?<data.Card theme={theme} workspaceId={workspaceId} path={data.path} name={data.name} size={data.size}/>:
+      <Text style={{color:theme.colors.foregroundMuted}}>{q.isPending?t("cards.fileLoading"):q.isError?t("cards.downloadFailed"):t("cards.downloadMissing")}</Text>}
+  </ScrollView>;
+}
+
+export function FilePane({hostId,file,theme,narrow,escape,show,openInWorkspace,close}:{
+  hostId:string,file:OpenFile,theme:PluginTheme,narrow:boolean,escape:boolean,
   show:(file:OpenFile)=>void,openInWorkspace:(isFolder:boolean)=>void,close:()=>void
 }){
   const t=useT();
@@ -78,10 +93,16 @@ export function FilePane({file,theme,narrow,escape,show,openInWorkspace,close}:{
   const read=useRpc(readLinkedFile);
   const list=useRpc(listLinkedFolder);
   const {directory,path,workspaceId}=file;
+  const [downloading,setDownloading]=useState(false);
   const readBytes=useCallback(()=>read({directory,path}),[read,directory,path]);
   // PDF Glide reads the file itself, page by page. Without it, PDFs open in the browser's own viewer.
-  const query=useQuery({queryKey:["agent-dashboard","file",workspaceId,directory,path],
+  const query=useQuery({queryKey:["agent-dashboard","file",hostId,workspaceId,directory,path],
     queryFn:async()=>{
+      // Avoid transferring an entire archive just to discover that it has no preview.
+      if(/\.(zip|7z|rar|gz|tar|bz2|xz|zst|tgz|xlsx?|xlsm|pptx?|doc|od[stp])$/i.test(path)){
+        const folder=await list({directory,path}).catch(()=>null);
+        return folder?{folder}:{binary:true};
+      }
       const Reader=fileKind(path).kind==="pdf"?await findPdfReader(workspaceId,path):null;
       if(Reader)return {Reader};
       try{return {bytes:await readBytes()}}
@@ -92,14 +113,16 @@ export function FilePane({file,theme,narrow,escape,show,openInWorkspace,close}:{
       }
     },staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:false,structuralSharing:false});
   const shown=query.data;
+  const fallback=<Download key={query.dataUpdatedAt} hostId={hostId} file={file} theme={theme}/>;
   return <SidePane testID="file-pane" side={file.side} theme={theme} narrow={narrow} escape={escape} close={close} title={path}
-    back={file.from&&{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>show(file.from!)}}
-    actions={[{icon:"RefreshCw",label:t("cards.fileReload"),press:()=>void query.refetch()},
+    back={downloading?{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>setDownloading(false)}:file.from&&{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>show(file.from!)}}
+    actions={[...(!downloading&&!shown?.folder&&!shown?.binary&&!query.isError?[{icon:"Download",label:t("cards.download"),press:()=>setDownloading(true)}]:[]),
+      {icon:"RefreshCw",label:t("cards.fileReload"),press:()=>{setDownloading(false);void query.refetch()}},
       {icon:"ArrowUpRight",label:t("cards.openWorkspace"),press:()=>openInWorkspace(!!shown?.folder)}]}>
-    {query.isError?<Text style={{padding:16,color:c.statusDanger}}>{t("cards.fileFailed",{reason:query.error instanceof Error?query.error.message:String(query.error)})}</Text>
+    {downloading||shown?.binary||query.isError?fallback
         :shown?.Reader?<shown.Reader key={query.dataUpdatedAt} workspaceId={workspaceId} path={path} theme={theme} readBytes={readBytes}/>
         :shown?.folder?<FolderList folder={shown.folder} c={c} choose={next=>show({workspaceId,directory,side:file.side,path:next,from:file})}/>
-        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} bytes={shown.bytes} c={c}/>
+        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} bytes={shown.bytes} c={c} fallback={fallback}/>
         :<Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
   </SidePane>;
 }

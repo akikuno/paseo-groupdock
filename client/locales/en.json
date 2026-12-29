@@ -455,7 +455,7 @@
     "creating": "Creating…",
     "createOpen": "Create and open",
     "drag": "Drag to reorder",
-    "fileBinary": "This file cannot be shown here. Use “Open workspace” instead.",
+    "fileBinary": "No preview is available for this file.",
     "fileCut": "The file is long; only this part is shown.",
     "folderEmpty": "This folder is empty.",
     "folderCut": "Showing {{shown}} of {{total}} items.",
@@ -495,6 +495,11 @@
       "idle": "Idle",
       "closed": "Session ended",
       "scheduled": "Scheduled"
-    }
+    },
+    "download": "Download",
+    "downloadFailed": "Download failed. Reload the file and try again.",
+    "moveEarlier": "Move left",
+    "moveLater": "Move right",
+    "downloadMissing": "Enable Paseo Large Download on this host and reload."
   }
 }

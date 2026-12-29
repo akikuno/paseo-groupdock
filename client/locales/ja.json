@@ -455,7 +455,7 @@
     "creating": "作成中…",
     "createOpen": "作成して開く",
     "drag": "ドラッグで並べ替え",
-    "fileBinary": "このファイルはここに表示できません。「ワークスペースを開く」から開いてください。",
+    "fileBinary": "ここではプレビューできません。",
     "fileCut": "長いため、ここまでを表示しています。",
     "folderEmpty": "このフォルダは空です。",
     "folderCut": "{{total}}件のうち{{shown}}件を表示しています。",
@@ -495,6 +495,11 @@
       "idle": "待機中",
       "closed": "セッション終了",
       "scheduled": "起動予定"
-    }
+    },
+    "download": "ダウンロード",
+    "downloadFailed": "ダウンロードできませんでした。再読み込みしてからもう一度お試しください。",
+    "moveEarlier": "左へ移動",
+    "moveLater": "右へ移動",
+    "downloadMissing": "このホストでPaseo Large Downloadを有効にして再読み込みしてください。"
   }
 }
