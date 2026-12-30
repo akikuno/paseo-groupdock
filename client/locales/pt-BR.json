@@ -340,6 +340,14 @@
     "allHidden": "Tudo aqui está oculto"
   },
   "groupAdd": {
+    "defaultHost": "Host padrão",
+    "chooseHost": "Escolher host",
+    "thisHost": "Desta vez",
+    "defaultHint": "Use este host ao tocar no botão + neste dispositivo. Os espaços de trabalho existentes mantêm seus hosts.",
+    "onceHint": "Esta escolha vale apenas para o novo espaço de trabalho.",
+    "offline": "{{name}} (offline)",
+    "unavailable": "Verifique a conexão ou escolha outro host.",
+    "enableHost": "Para navegar pelas pastas, ative esta versão do GroupDock no host escolhido.",
     "title": "Novo workspace em {{name}}",
     "pickProject": "Escolha um projeto para o workspace",
     "newProject": "Usar outra pasta como novo projeto…",

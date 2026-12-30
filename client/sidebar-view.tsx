@@ -41,6 +41,8 @@ import {
 } from "./group-editor";
 import { type MessageKey, useT } from "./i18n";
 import { useGroups } from "./groups";
+import { DefaultHost } from "./host-picker";
+import { sameWorkspace } from "../shared/host-route";
 import { type CreatedInGroup, GroupAddModal } from "./group-add";
 import { GroupMenuModal } from "./group-menu";
 import { MoveGroupModal, MoveProjectModal, type ProjectTarget } from "./move-project";
@@ -1303,8 +1305,8 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
   // A workspace created from a group's + button: once listed, its project joins the group and it opens.
   useEffect(() => {
     if (!created) return;
-    const project = unfiltered.find((entry) => entry.items.some((reference) => reference.id === created.workspaceId));
-    const reference = project?.items.find((entry) => entry.id === created.workspaceId);
+    const project = unfiltered.find((entry) => entry.items.some((reference) => sameWorkspace(reference, created)));
+    const reference = project?.items.find((entry) => sameWorkspace(entry, created));
     if (!project || !reference) return;
     setCreated(null);
     const key = String(project.key);
@@ -1692,6 +1694,7 @@ export function SidebarPlusView({ active, navigation, theme, layout }: PluginSid
     <MarksContext.Provider value={marks}>
     <WorkspaceDescriptorFeed hosts={hosts}>
       <View style={{ flex: 1 }}>
+        <DefaultHost theme={theme} />
         <ViewOptionsHeader
           theme={theme}
           settings={settings}

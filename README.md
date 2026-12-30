@@ -31,6 +31,7 @@ Update with `paseo plugin update paseo-groupdock`.
 - **Stars.** Point at a group, project, or workspace and press the star. It moves first at its own level: a starred project stays in its group, on top.
 - **One-click hiding.** Point at an item and press the crossed-out eye to hide it. The eye button in the header shows hidden items, dimmed; press the eye on one to bring it back. Search finds hidden items too.
 - **New workspaces inside a group.** Press **+** on a group heading, then pick one of its projects or another folder. You can create a new folder there too. If the folder's project is not in a group yet, it joins this one.
+- **Choose a host.** With multiple hosts, set **Default host** in the sidebar on each device, or choose a host just for this workspace after pressing **+**. Enable the same version of GroupDock on each host where you want to browse folders. Existing workspaces stay on their original hosts.
 - **Cards.** Select **GroupDock** above the sidebar list to read and answer every workspace's conversation side by side, in any number of columns. Drag cards to reorder them; the sidebar follows, and the other way round. In English and Japanese.
 - **Schedules at a glance.** Under a project's name, see when its schedules and heartbeats run next, whether one is paused or late, and whether a schedule is running or failed. Waiting for the next run no longer looks like being stuck.
 

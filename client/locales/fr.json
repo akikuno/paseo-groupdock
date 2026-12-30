@@ -340,6 +340,14 @@
     "allHidden": "Tout est masqué ici"
   },
   "groupAdd": {
+    "defaultHost": "Hôte par défaut",
+    "chooseHost": "Choisir un hôte",
+    "thisHost": "Cette fois",
+    "defaultHint": "Sur cet appareil, le bouton + utilise cet hôte. Les espaces de travail existants conservent leur hôte.",
+    "onceHint": "Ce choix vaut uniquement pour le nouvel espace de travail.",
+    "offline": "{{name}} (hors ligne)",
+    "unavailable": "Vérifiez la connexion ou choisissez un autre hôte.",
+    "enableHost": "Pour parcourir les dossiers, activez cette version de GroupDock sur l’hôte choisi.",
     "title": "Nouvel espace de travail dans {{name}}",
     "pickProject": "Choisissez un projet pour l’espace de travail",
     "newProject": "Utiliser un autre dossier comme nouveau projet…",

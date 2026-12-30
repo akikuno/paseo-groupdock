@@ -8,6 +8,8 @@ import {ja} from "./ja.mjs";
 import * as fileLinks from "../client/dashboard/file-link.ts";
 import * as tabs from "../client/dashboard/tabs.ts";
 import * as order from "../client/dashboard/order.ts";
+import * as folders from "../shared/folders.ts";
+import * as hostRoute from "../shared/host-route.ts";
 import * as sorters from "../shared/workspace-sort.ts";
 import {marksSettings} from "../shared/marks.ts";
 import * as filtering from "../shared/filters.ts";
@@ -520,6 +522,30 @@ test("time to a usage reset: minutes under an hour, never zero hours, past times
   assert.match(resetText("soon",ja,"ja-JP",now),/^リセット /);
 });
 
+test("folder handlers reject another installation before listing or creating files",async()=>{
+  for(const legacy of [false,true]){
+    const handlers=new Map(),calls=[];
+    const {default:register}=load("../index.server.ts",{
+      "./shared/folders":folders,"./shared/host-route":hostRoute,
+      "./server/folders":{listFolders:input=>calls.push(input),createFolder:input=>calls.push(input)},
+      "./server/dashboard/index":{default:()=>()=>{}},"./server/schedules":{listSchedules:()=>()=>{}}
+    });
+    const context={paseo:{hosts:{list:async()=>({self:{serverId:"a"},hosts:[{serverId:"b"}]})}}};
+    register({host:legacy?undefined:{id:"a"},registerSettings(){},handle(contract,run){
+      if(contract?.name)handlers.set(contract.name,run);
+    }});
+    assert.deepEqual(await handlers.get("folders.host")({},context),{hostId:"a"});
+    for(const [method,params] of [["folders.list",{path:null}],["folders.create",{parent:"/",name:"child"}]]){
+      const run=handlers.get(method);
+      await assert.rejects(()=>run({...params,hostId:"b"},context),/different host/);
+      assert.deepEqual(calls,[]);
+      const input={...params,hostId:"a"};
+      await run(input,context);
+      assert.deepEqual(calls.splice(0),[input]);
+    }
+  }
+});
+
 test("a new workspace that never shows in the list is still opened, and the add dialog is released",t=>{
   t.mock.timers.enable({apis:["setTimeout"]});
   // A small stand-in for React's hooks: state by call order, effects run after each render with their cleanups.
@@ -532,6 +558,7 @@ test("a new workspace that never shows in the list is still opened, and the add 
   };
   const shown=[];
   const {NewWorkspace}=load("../client/dashboard/create.tsx",{
+    "../../shared/host-route":hostRoute,
     react:{default:React,useState,useEffect,useMemo:fn=>fn(),useRef:v=>useState({current:v})[0]},
     "@getpaseo/plugin/client":{useProjects:()=>[]},"@getpaseo/plugin/client/ui":{useToast:()=>({show:text=>shown.push(text)})},
     "../../shared/groups":{groupOfProject:()=>null,sortByProjectOrder:list=>list},"../group-add":{GroupAddModal:"GroupAddModal"},
@@ -543,12 +570,13 @@ test("a new workspace that never shows in the list is still opened, and the add 
     const render=()=>{
       slot=0;effects=[];
       // The screen hands over new functions on every render; the wait must not start again with them.
-      const view=NewWorkspace({group:null,order:{data:{groups:{projectOrder:[]}},moveProject:async()=>true},groups:listed,theme:{},
+      const view=NewWorkspace({hostId:"a",group:null,order:{data:{groups:{projectOrder:[]}},moveProject:async()=>true},groups:listed,theme:{},
         open:id=>calls.push("open "+id),pick(){},close:()=>calls.push("close")});
       effects.forEach(run=>run());
       return view;
     };
-    render().props.onCreated({groupId,workspaceId:"w9",projectId:null});
+    assert.equal(render().props.fixedHostId,"a");
+    render().props.onCreated({hostId:"a",groupId,workspaceId:"w9",projectId:null});
     assert.equal(render().props.open,false);
     t.mock.timers.tick(3000);
     render();
@@ -560,9 +588,12 @@ test("a new workspace that never shows in the list is still opened, and the add 
     assert.deepEqual(shown,groupId?[ja("groupAdd.moveFailed")]:[]);
     // Listed in time: opened once, and the wait is over.
     values.length=0;calls.length=0;
-    render().props.onCreated({groupId:null,workspaceId:"w9",projectId:null});
+    render().props.onCreated({hostId:"a",groupId:null,workspaceId:"w9",projectId:null});
     render();
-    listed=[{key:"p",title:"p",items:[{id:"w9"}]}];
+    listed=[{key:"p",title:"p",items:[{hostId:"b",id:"w9"}]}];
+    render();
+    assert.deepEqual(calls,[]);
+    listed=[{key:"p",title:"p",items:[{hostId:"a",id:"w9"}]}];
     render();
     assert.deepEqual(calls,["close","open w9"]);
   }

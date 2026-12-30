@@ -4,6 +4,7 @@ import type {PluginTheme} from "@getpaseo/plugin";
 import {usePaseo,useProject,useProjects,type ProjectRef} from "@getpaseo/plugin/client";
 import {Modal,TextInput,useToast} from "@getpaseo/plugin/client/ui";
 import {groupOfProject,sortByProjectOrder,type Group} from "../../shared/groups";
+import {sameWorkspace} from "../../shared/host-route";
 import {GroupAddModal,type CreatedInGroup} from "../group-add";
 import {Button} from "../group-editor";
 import {useT} from "../i18n";
@@ -12,11 +13,11 @@ import type {useGroupDock} from "./groupdock";
 /** How long a new workspace may take to show in the list before it is opened without that. */
 const LISTING_WAIT=5000;
 
-type Listed=readonly {key:string|number,title?:string|null,items:readonly {id:string}[]}[];
+type Listed=readonly {key:string|number,title?:string|null,items:readonly {id:string,hostId:string}[]}[];
 
 /** The sidebar's dialog: pick a project of the chosen group, or a folder. Without a group it lists every project. */
-export function NewWorkspace({group,order,groups,theme,open,pick,close}:{
-  group:Group|null,order:ReturnType<typeof useGroupDock>,groups:Listed,theme:PluginTheme,
+export function NewWorkspace({hostId,group,order,groups,theme,open,pick,close}:{
+  hostId:string,group:Group|null,order:ReturnType<typeof useGroupDock>,groups:Listed,theme:PluginTheme,
   open:(workspaceId:string)=>void,pick:(project:ProjectRef)=>void,close:()=>void
 }){
   const t=useT();
@@ -38,7 +39,7 @@ export function NewWorkspace({group,order,groups,theme,open,pick,close}:{
   const {moveProject}=order;
   useEffect(()=>{
     if(!created)return;
-    const project=groups.find(g=>g.items.some(w=>w.id===created.workspaceId));
+    const project=groups.find(g=>g.items.some(w=>sameWorkspace(w,created)));
     if(!project)return;
     const key=String(project.key);
     if(created.groupId&&!groupOfProject(doc,key)){
@@ -64,7 +65,7 @@ export function NewWorkspace({group,order,groups,theme,open,pick,close}:{
     },LISTING_WAIT);
     return ()=>clearTimeout(timer);
   },[created]);
-  return <GroupAddModal group={group} open={!created} projects={projects} onNewWorkspace={pick}
+  return <GroupAddModal fixedHostId={hostId} group={group} open={!created} projects={projects} onNewWorkspace={pick}
     onCreated={setCreated} onClose={()=>{if(!created)close()}} theme={theme}/>;
 }
 
