@@ -54,7 +54,7 @@ cp -r ~/.paseo/plugin-settings/sidebar-plus ~/.paseo/plugin-settings/paseo-group
 
 Drag an agent tab onto another tab within a card to reorder it. You can also right-click the tab to move it left or right. On a phone, select the tab and tap ⋯. The order stays on this device and leaves the regular workspace tabs unchanged.
 
-On desktop and web, open a ZIP or another file without a preview from chat to see the download button. For files with previews, use the download icon above the preview. Enable Paseo Large Download on the same host to handle transfers. GroupDock follows the Paseo language setting.
+On desktop and web, press a link to a ZIP or another file without a preview in a chat to download it at once. For files with previews, use the download icon above the preview. Enable Paseo Large Download (0.5.1 or later) on the same host to handle transfers. GroupDock follows the Paseo language setting.
 
 ## Data
 

@@ -11,7 +11,9 @@ import {cardAt} from "./card-at";
 import {SearchField} from "./search";
 import {UsageModal,meterColor} from "./usage";
 import {FilePane,type OpenFile} from "./file-pane";
-import {parseFileLink} from "./file-link";
+import {onlyDownloads,parseFileLink} from "./file-link";
+import {downloadQueue} from "./download";
+import {DownloadNotice} from "./download-notice";
 import {useLook} from "./reader";
 import {FinderPane,type Finding} from "./finder-pane";
 import {useChatFinderReady} from "./chat-finder";
@@ -457,8 +459,26 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   // A file linked in a card opens beside the cards; Paseo itself would leave this screen for the workspace.
   const [file,setFile]=useState<OpenFile|null>(null);
   const [linked,setLinked]=useState<{ref:WorkspaceRef,href:string,side:"left"|"right"}|null>(null);
+  // Downloads under way, shown without a pane. A new number starts the same file again.
+  const [downloads,setDownloads]=useState<{id:number,file:OpenFile,after:number}[]>([]);
+  const nextDownload=useRef(0);
+  // Counts what was opened, so that a late failure does not replace it.
+  const opened=useRef(0);
+  const endDownload=(id:number)=>setDownloads(list=>list.filter(d=>d.id!==id));
+  const download=(file:OpenFile)=>{
+    if(!downloadQueue(host.id))return false;
+    const id=nextDownload.current++;
+    setDownloads(list=>[...list.filter(d=>d.file.workspaceId!==file.workspaceId||d.file.path!==file.path),{id,file,after:opened.current}]);
+    return true;
+  };
+  /** Shows a file beside the cards, or just downloads one that has no preview. */
+  const openFile=(next:OpenFile)=>{
+    if(onlyDownloads(next.path)&&download(next))return;
+    setFile(next);setFinding(null);
+  };
   // Chat Finder uses the same half of the screen, so the latest of the two is shown.
   const [finding,setFinding]=useState<Finding|null>(null);
+  useEffect(()=>{opened.current++},[file,finding]);
   const finderReady=useChatFinderReady();
   const cardRefs=useRef(new Map<string,WorkspaceRef>());
   useEffect(()=>onCardLink((href,card,side)=>{
@@ -926,13 +946,18 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       </View>)}
     </View>}/>}
     {held && <HeldLabel item={held} position={drag.position} effect={drag.target?effect(planned):t("cards.dragOn")} theme={theme}/>}
-    {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setFile(next);setLinked(null);if(next)setFinding(null)}}/>}
+    {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setLinked(null);if(next)openFile(next)}}/>}
     {finding && !file && <FinderPane finding={finding} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} openChat={openChat} close={()=>setFinding(null)}/>}
-    {file && <FilePane key={JSON.stringify([host.id,file.workspaceId,file.path])} hostId={host.id} file={file} look={look} change={changeLook} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={setFile} close={()=>setFile(null)} openInWorkspace={isFolder=>{
+    {file && <FilePane key={JSON.stringify([host.id,file.workspaceId,file.path,file.download])} hostId={host.id} file={file} look={look} change={changeLook} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={openFile} download={download} close={()=>setFile(null)} openInWorkspace={isFolder=>{
       const {path,lineStart,lineEnd}=file;
       if(!isFolder)client.workspaceLayout(file.workspaceId).open({panelId:"paseo/file",params:{path,...(lineStart?{lineStart}:{}),...(lineEnd?{lineEnd}:{})}});
       navigation?.openWorkspace({workspaceId:file.workspaceId,serverId:host.id});
     }}/>}
+    {!!downloads.length && <View pointerEvents="box-none" style={{position:"absolute",top:8,left:8,right:8,zIndex:6,alignItems:"center",gap:6}}>
+      {downloads.map(({id,file,after})=><DownloadNotice key={id} hostId={host.id} file={file} c={c} close={()=>endDownload(id)}
+        details={()=>{endDownload(id);setFile({...file,download:true});setFinding(null)}}
+        instead={()=>{if(after!==opened.current)return false;endDownload(id);setFile(file);setFinding(null);return true}}/>)}
+    </View>}
   </View>;
   const openWorkspace=(workspaceId:string)=>navigation?.openWorkspace({workspaceId,serverId:host.id});
   if(creating) return <React.Fragment>{grid}

@@ -97,7 +97,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../../shared/filters":filtering,
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
-    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss"},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
+    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss"},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
     "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
     "./order":order,"./status":status,

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {bindTab,moveTab,tabOrder} from "../client/dashboard/tabs.ts";
-import {downloadCard,downloadPath} from "../client/dashboard/download.ts";
+import {downloadCard,downloadPath,downloadQueue,downloadState} from "../client/dashboard/download.ts";
 
 test("saved conversation order preserves filtered positions and appends new tabs",()=>{
   const ids=tabOrder(["a","b","c","d"],["gone","b","a","a","c"]);
@@ -37,7 +37,7 @@ test("only the matching host can supply a download, with a workspace-relative pa
   }}]);
   try{
     assert.deepEqual(await downloadCard("A","ws","E:\\Work","E:/Work/docs/資料.zip"),
-      {Card,path:"docs/資料.zip",name:"資料.zip",size:80000000});
+      {Card,queue:undefined,path:"docs/資料.zip",name:"資料.zip",size:80000000});
     assert.equal(downloadPath("/work","/work2/file.xlsx"),"/work2/file.xlsx");
     await assert.rejects(downloadCard("A","ws","/work","/other/file"),/outside/);
   }finally{delete globalThis[symbol]}
@@ -55,4 +55,22 @@ test("all nine Paseo locales have the same card strings and substitutions",()=>{
     }
   };
   for(const language of ["ja","zh-CN","ko","fr","es","pt-BR","ru","ar"])check(cards("en"),cards(language));
+});
+
+test("a download without a pane needs the matching host's queue, and its rows tell when to leave",()=>{
+  const symbol=Symbol.for("paseo-large-download.embed"),queue={};
+  globalThis[symbol]=new Set([{hostId:"old"},{hostId:"A",queue}]);
+  try{
+    assert.equal(downloadQueue("A"),queue);
+    assert.equal(downloadQueue("old"),undefined);
+    assert.equal(downloadQueue("B"),undefined);
+  }finally{delete globalThis[symbol]}
+  const row=(phase,sent=0,size=0)=>downloadState({progress:{phase,sent,size}});
+  assert.deepEqual(row("downloading",50,200),{state:"active",percent:25});
+  assert.deepEqual(row("queued",0,200),{state:"active",percent:null});
+  assert.deepEqual(row("saving",0,0),{state:"active",percent:null});
+  assert.equal(row("done").state,"done");
+  assert.equal(row("idle").state,"stopped");
+  assert.equal(downloadState(undefined).state,"stopped");
+  for(const phase of ["offline","paused","writeFailed","changed"])assert.equal(row(phase).state,"failed",phase);
 });

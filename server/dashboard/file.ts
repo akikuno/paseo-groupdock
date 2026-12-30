@@ -3,7 +3,7 @@ import {open,readdir,stat} from "node:fs/promises";
 import {isAbsolute,resolve,sep} from "node:path";
 import {FILE_LIMIT,FOLDER_LIMIT} from "../../shared/dashboard/file";
 
-function localTarget({directory,path}:{directory:string,path:string}){
+export function localTarget({directory,path}:{directory:string,path:string}){
   if(!isAbsolute(path)&&!isAbsolute(directory))throw new Error("The workspace has no directory");
   const target=resolve(directory,path);
   // Keep local absolute paths, but a chat link must not initiate UNC access

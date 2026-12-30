@@ -6,8 +6,9 @@ import {previousCompletions} from "./completions";
 import {createSummaryReader} from "./summary";
 import {weeklyUsage} from "../../shared/dashboard/usage";
 import {getWeeklyUsage} from "./usage";
-import {listLinkedFolder,loadWordViewer,readLinkedFile} from "../../shared/dashboard/file";
+import {listLinkedFolder,loadWordViewer,openLinkedPage,readLinkedFile} from "../../shared/dashboard/file";
 import {linkedFile,linkedFolder} from "./file";
+import {createPageServer} from "./page-server";
 import {DOCX_PREVIEW,JSZIP} from "../vendor/word-viewer";
 
 export default function contribute(server:PluginServerContext) {
@@ -30,6 +31,8 @@ export default function contribute(server:PluginServerContext) {
   server.handle(weeklyUsage,()=>getWeeklyUsage());
   server.handle(readLinkedFile,linkedFile);
   server.handle(listLinkedFolder,linkedFolder);
+  const pages=createPageServer();
+  server.handle(openLinkedPage,link=>pages.open(link));
   server.handle(loadWordViewer,async()=>[JSZIP,DOCX_PREVIEW]);
-  return ()=>{stop();listeners.clear()};
+  return ()=>{stop();listeners.clear();pages.close()};
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {asText,fileKind,parseFileLink} from "../client/dashboard/file-link.ts";
+import {asText,fileKind,onlyDownloads,parseFileLink} from "../client/dashboard/file-link.ts";
 
 test("file links in a conversation become paths; web addresses stay with Paseo",()=>{
   for(const href of ["https://example.com/a.html","mailto:a@example.com","//cdn.example.com/a.pdf","#top","","vscode://file/a"])
@@ -21,6 +21,11 @@ test("files show by type, and binary content is not taken for text",()=>{
   assert.equal(asText(new TextEncoder().encode("日本語")),"日本語");
   assert.equal(asText(new Uint8Array([80,75,0,4])),null);
   assert.equal(asText(new Uint8Array([0xff,0xfe,0x41])),null);
+});
+
+test("archives and installers only download; files with a preview or an unknown type are opened",()=>{
+  for(const p of ["./Dock-Parallel-0.2.0.zip","a.tar.GZ","b.xpi","c.xlsx","E:\\x\\d.7z"])assert.equal(onlyDownloads(p),true,p);
+  for(const p of ["a.html","b.docx","c.pdf","zip","d.zip/","e.zip.md","f.constructor","g.bin"])assert.equal(onlyDownloads(p),false,p);
 });
 
 import {readFileSync,constants} from "node:fs";

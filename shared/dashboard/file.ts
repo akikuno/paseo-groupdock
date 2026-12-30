@@ -18,6 +18,12 @@ export const listLinkedFolder=defineRpc({
     total:z.number()
   }).nullable()
 });
+/** Serves an HTML file to the browser of the host itself. `id` is what the address answers with when it is the right computer. */
+export const openLinkedPage=defineRpc({
+  name:"dashboard.page",
+  input:z.object({directory:z.string(),path:z.string().min(1)}),
+  output:z.object({origin:z.string(),id:z.string(),page:z.string()})
+});
 /** A longer list is cut; the workspace's own file list has the rest. */
 export const FOLDER_LIMIT=1000;
 /** The scripts that lay out a Word file, sent only when one is opened. */

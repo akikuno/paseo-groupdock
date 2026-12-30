@@ -32,3 +32,9 @@ export function asText(bytes:Uint8Array):string|null{
   try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes)}
   catch{return null}
 }
+
+const NO_PREVIEW=new Set(("zip 7z rar gz tar bz2 tbz2 xz txz zst tgz lz4 xls xlsx xlsm ppt pptx pptm doc odt ods odp "
+  +"exe msi dmg pkg deb rpm appimage apk aab ipa iso img xpi crx vsix jar whl bam cram bcf bw bigwig bb bigbed 2bit sra "
+  +"h5 hdf5 h5ad loom rds rda rdata npy npz parquet feather sqlite sqlite3").split(" "));
+/** Files known by their name to have no preview: they are only downloaded, and never read just to find that out. */
+export const onlyDownloads=(path:string)=>NO_PREVIEW.has(/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase()??"");

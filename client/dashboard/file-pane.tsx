@@ -6,16 +6,18 @@ import {DocumentFrame,HtmlFrame,Icon,ScrollView} from "@getpaseo/plugin/client/u
 import {useQuery} from "@tanstack/react-query";
 import {listLinkedFolder,loadWordViewer,readLinkedFile} from "../../shared/dashboard/file";
 import {useT} from "../i18n";
-import {useBlobUrl} from "../web";
-import {asText,fileKind,type FileLink} from "./file-link";
+import {IS_WEB,useBlobUrl} from "../web";
+import {asText,fileKind,onlyDownloads,type FileLink} from "./file-link";
 import {findPdfReader} from "./pdf-glide";
+import {HtmlPage,Notice} from "./html-page";
+import {useOpenPage} from "./open-page";
 import {LookPanel,MarkdownPage} from "./reader";
 import {PAGES,type Look} from "./reader-look";
 import {SidePane,type PaneSize,type Side} from "./side-pane";
 import {wordPage} from "./word";
 import {downloadCard} from "./download";
 
-export type OpenFile=FileLink&{workspaceId:string,directory:string,side:Side,/** The folder it was chosen in. */from?:OpenFile};
+export type OpenFile=FileLink&{workspaceId:string,directory:string,side:Side,/** The folder it was chosen in. */from?:OpenFile,/** Shows the download instead of the content. */download?:boolean};
 /** Text beyond this is cut: a longer one would stall the cards behind it. */
 const TEXT_LIMIT=300000;
 
@@ -37,7 +39,7 @@ function WordDocument({bytes,c,fallback}:{bytes:Uint8Array,c:PluginTheme["colors
   </View>;
 }
 
-function Content({file,look,bytes,c,fallback}:{file:OpenFile,look:Look,bytes:Uint8Array,c:PluginTheme["colors"],fallback:React.ReactNode}){
+function Content({file,look,bytes,c,fallback,openPage}:{openPage?:()=>void,file:OpenFile,look:Look,bytes:Uint8Array,c:PluginTheme["colors"],fallback:React.ReactNode}){
   const t=useT();
   const {kind,type}=fileKind(file.path);
   const url=useBlobUrl(kind==="pdf"||kind==="image"?bytes:null,type);
@@ -48,9 +50,7 @@ function Content({file,look,bytes,c,fallback}:{file:OpenFile,look:Look,bytes:Uin
   if(kind==="image")return url?<Image source={{uri:url}} onError={()=>setFailed(true)} resizeMode="contain" style={{flex:1,margin:12}}/>:null;
   if(kind==="word")return <WordDocument bytes={bytes} c={c} fallback={fallback}/>;
   if(text===null)return fallback;
-  // Same isolation as Paseo's own HTML preview: scripts run, but without network, storage or navigation.
-  // Pages expect a browser's white behind them.
-  if(kind==="html")return <View style={{flex:1,backgroundColor:"#fff"}}><HtmlFrame html={text} fill/></View>;
+  if(kind==="html")return <HtmlPage html={text} c={c} open={openPage}/>;
   const shown=text.slice(0,TEXT_LIMIT);
   const cut=shown.length<text.length && <Text style={{color:kind==="markdown"&&look.page!=="auto"?PAGES[look.page].muted:c.foregroundMuted,paddingTop:12}}>{t("cards.fileCut")}</Text>;
   if(kind==="markdown")return <MarkdownPage text={shown} look={look} note={cut}/>;
@@ -87,23 +87,23 @@ function Download({hostId,file,theme}:{hostId:string,file:OpenFile,theme:PluginT
   </ScrollView>;
 }
 
-export function FilePane({hostId,file,look,change,size,theme,narrow,escape,show,openInWorkspace,close}:{
+export function FilePane({hostId,file,look,change,size,theme,narrow,escape,show,download,openInWorkspace,close}:{
   hostId:string,file:OpenFile,look:Look,change:(change:Partial<Look>)=>void,size:PaneSize,theme:PluginTheme,narrow:boolean,escape:boolean,
-  show:(file:OpenFile)=>void,openInWorkspace:(isFolder:boolean)=>void,close:()=>void
+  show:(file:OpenFile)=>void,/** Downloads without this pane; false when it cannot. */download:(file:OpenFile)=>boolean,openInWorkspace:(isFolder:boolean)=>void,close:()=>void
 }){
   const t=useT();
   const c=theme.colors;
   const read=useRpc(readLinkedFile);
   const list=useRpc(listLinkedFolder);
   const {directory,path,workspaceId}=file;
-  const [downloading,setDownloading]=useState(false);
+  const [downloading,setDownloading]=useState(!!file.download);
   const [looking,setLooking]=useState(false);
   const readBytes=useCallback(()=>read({directory,path}),[read,directory,path]);
   // PDF Glide reads the file itself, page by page. Without it, PDFs open in the browser's own viewer.
   const query=useQuery({queryKey:["agent-dashboard","file",hostId,workspaceId,directory,path],
     queryFn:async()=>{
       // Avoid transferring an entire archive just to discover that it has no preview.
-      if(/\.(zip|7z|rar|gz|tar|bz2|xz|zst|tgz|xlsx?|xlsm|pptx?|doc|od[stp])$/i.test(path)){
+      if(onlyDownloads(path)){
         const folder=await list({directory,path}).catch(()=>null);
         return folder?{folder}:{binary:true};
       }
@@ -119,17 +119,27 @@ export function FilePane({hostId,file,look,change,size,theme,narrow,escape,show,
   const shown=query.data;
   const readable=!downloading&&!!shown?.bytes&&fileKind(path).kind==="markdown";
   const styling=looking&&readable;
+  const browser=useOpenPage(directory,path);
+  const openPage=IS_WEB&&!downloading&&!!shown?.bytes&&fileKind(path).kind==="html"?()=>void browser.open():undefined;
   const fallback=<Download key={query.dataUpdatedAt} hostId={hostId} file={file} theme={theme}/>;
   return <SidePane testID="file-pane" over={styling?escape=><LookPanel look={look} change={change} escape={escape} close={()=>setLooking(false)} c={c}/>:undefined} side={file.side} size={size} theme={theme} narrow={narrow} escape={escape} close={close} title={path}
     back={downloading?{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>setDownloading(false)}:file.from&&{icon:"ArrowLeft",label:t("cards.folderBack"),press:()=>show(file.from!)}}
     actions={[...(readable?[{icon:"ALargeSmall",label:t("cards.reader"),press:()=>setLooking(on=>!on)}]:[]),
-      ...(!downloading&&!shown?.folder&&!shown?.binary&&!query.isError?[{icon:"Download",label:t("cards.download"),press:()=>setDownloading(true)}]:[]),
+      ...(openPage?[{icon:"Globe",label:t("cards.openBrowser"),press:openPage}]:[]),
+      ...(!downloading&&!shown?.folder&&!shown?.binary&&!query.isError?[{icon:"Download",label:t("cards.download"),press:()=>{if(!download(file))setDownloading(true)}}]:[]),
       {icon:"RefreshCw",label:t("cards.fileReload"),press:()=>{setDownloading(false);void query.refetch()}},
       {icon:"ArrowUpRight",label:t("cards.openWorkspace"),press:()=>openInWorkspace(!!shown?.folder)}]}>
+    {browser.notice && openPage && <Notice testID="page-notice" c={c} {...(typeof browser.notice==="object"
+      ?{title:t("cards.openBrowserReady"),lines:[],action:{icon:"Globe",label:t("cards.openBrowser"),press:()=>{
+        if(typeof browser.notice==="object"&&browser.notice)void openExternalUrl(browser.notice.url);
+        browser.dismiss();
+      }}}
+      :{title:t("cards.openBrowserFailed"),lines:[t(browser.notice==="refused"?"cards.openBrowserRefused":"cards.openBrowserWhere")],
+        action:{icon:"X",label:t("cards.fileClose"),press:browser.dismiss}})}/>}
     {downloading||shown?.binary||query.isError?fallback
         :shown?.Reader?<shown.Reader key={query.dataUpdatedAt} workspaceId={workspaceId} path={path} theme={theme} readBytes={readBytes}/>
         :shown?.folder?<FolderList folder={shown.folder} c={c} choose={next=>show({workspaceId,directory,side:file.side,path:next,from:file})}/>
-        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} look={look} bytes={shown.bytes} c={c} fallback={fallback}/>
+        :shown?.bytes?<Content key={path+query.dataUpdatedAt} file={file} look={look} bytes={shown.bytes} c={c} fallback={fallback} openPage={openPage}/>
         :<Text style={{padding:16,color:c.foregroundMuted}}>{t("cards.fileLoading")}</Text>}
   </SidePane>;
 }
