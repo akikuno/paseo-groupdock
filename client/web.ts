@@ -37,7 +37,7 @@ interface KeyEvent {
   defaultPrevented: boolean;
 }
 
-const IS_WEB = Platform.OS === "web";
+export const IS_WEB = Platform.OS === "web";
 
 /** A mouse or trackpad can hover here, whatever the window width. */
 export const CAN_HOVER = IS_WEB && window.matchMedia?.("(any-hover: hover)").matches === true;
@@ -306,4 +306,16 @@ export function hasFont(name: string): boolean {
     return context.measureText("mmmiiiWWW.,012").width;
   };
   return ["monospace", "serif"].every((fallback) => width(`"${name}",${fallback}`) !== width(fallback));
+}
+
+/**
+ * Web: what a mounted conversation shows: `code` while Paseo still downloads its chat, `empty` before any text of the
+ * conversation, `text` after. `unknown` on native, where the chat needs no download. Read from Paseo's own marks: when
+ * they are renamed, a conversation counts as `empty` and nothing waits for the download.
+ */
+export function chatState(ref: View | null): "unknown" | "code" | "empty" | "text" {
+  if (!IS_WEB) return "unknown";
+  const box = ref as unknown as { querySelector(selector: string): unknown } | null;
+  if (box?.querySelector('[data-testid="file-preview-loading"]')) return "code";
+  return box?.querySelector(".enrm-text") ? "text" : "empty";
 }

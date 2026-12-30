@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
 import {AppState, Pressable, Text, View, type FlatList as NativeFlatList, type ScrollView as NativeScrollView} from "react-native";
-import {CARD_ID,labelCloseButton,onCardLink,openHostUsage} from "../web";
+import {CARD_ID,IS_WEB,labelCloseButton,onCardLink,openHostUsage} from "../web";
 import {GroupEditorModal} from "../group-editor";
 import {WorkspaceActionsModal} from "../workspace-actions";
 import {matchesSearch,normalizeQuery} from "../../shared/filters";
@@ -22,7 +22,7 @@ import {useSaveOrTell} from "../marks";
 import {useAgent, useAgents, useHosts, useWorkspaces, useWorkspace, usePaseo, type PluginClientContext,type ProjectRef,
   type PluginScreenProps, type PluginSidebarItemProps} from "@getpaseo/plugin/client";
 // Paseo's own ScrollView keeps a sideways swipe on a strip from opening the sidebar; the one of React Native does not.
-import {AgentChat, FlatList, Icon, Modal, ScrollView, TextInput, ComposerPill, SidebarRow, useToast} from "@getpaseo/plugin/client/ui";
+import {FlatList, Icon, Modal, ScrollView, TextInput, ComposerPill, SidebarRow, useToast} from "@getpaseo/plugin/client/ui";
 import {rank, percent, statusFilter, statusLabel} from "./status";
 import {useRpc,useSettings,useSubscription} from "@getpaseo/plugin/client";
 import {defineSettings} from "@getpaseo/plugin";
@@ -31,6 +31,7 @@ import {useQuery} from "@tanstack/react-query";
 import {weeklyUsage} from "../../shared/dashboard/usage";
 import {bindTab,isMainConversation,moveTab,tabOrder,tabStore} from "./tabs";
 import {createChatQueue} from "./chat-queue";
+import {DeferredChat,type ChatQueue} from "./deferred-chat";
 import {completions,summaries} from "../../shared/dashboard/summary";
 import {upcoming} from "../../shared/dashboard/schedules";
 
@@ -71,28 +72,9 @@ class ChatBoundary extends React.Component<{children:React.ReactNode,c:Colors,me
     </Text>;
   }
 }
-type ChatQueue=ReturnType<typeof createChatQueue>;
 // Everything of a card around its conversation, with the paddings of the grid.
 const CARD_CHROME=136;
 const viewability={itemVisiblePercentThreshold:1};
-const composer={controls:"all"} as const;
-const DeferredChat=React.memo(function DeferredChat({queue,row,index,hostId,agentId,muted,preview}:{
-  queue:ChatQueue,row:number,index:number,hostId:string,agentId:string,muted:string,
-  /** Without a composer Paseo does not take the conversation as seen, so its notice stays. */preview:boolean
-}){
-  const t=useT();
-  const [ready,setReady]=useState(false);
-  useEffect(()=>{
-    if(!ready) return queue.enqueue(row,index,()=>setReady(true));
-  },[ready,queue,row,index]);
-  // Once loaded, keep the live composer mounted while its card is mounted.
-  if(ready) return <AgentChat hostId={hostId} agentId={agentId} composer={preview?false:composer}/>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={t("cards.loadFirst")}
-    onPress={()=>setReady(true)} style={{flex:1,alignItems:"center",justifyContent:"center"}}>
-    <Text style={{color:muted,fontSize:13}}>{t("cards.loadingChat")}</Text>
-  </Pressable>;
-});
-
 type Prefs=z.output<typeof layoutSettings.schema>;
 type Controls={
   queue:ChatQueue,row:number,index:number,starred:boolean,projectStarred:boolean,
@@ -391,7 +373,7 @@ function WeeklyUsage({hostId,host,c}:{hostId:string,host:string,c:Colors}){
   const active=useForeground();
   const load=useRpc(weeklyUsage);
   const query=useQuery({queryKey:["agent-dashboard","weekly",hostId],queryFn:()=>load({}),
-    staleTime:60000,enabled:active,refetchInterval:active?60000:false,retry:false});
+    staleTime:60000,enabled:active,refetchInterval:active?60000:false,retry:2});
   if(!query.data?.length) return <Text style={{fontSize:12,color:c.foregroundMuted}}>
     {query.isPending?t("cards.usageLoading"):t("cards.usageUnknown")}
   </Text>;
@@ -727,7 +709,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   // The list is never handed an empty array. Once it had no item, it renders the rows that come back only after its
   // idle work runs, seconds later when a mouse press emptied it; with one (empty) row left it fills the window at once.
   if(!rows.length)rows.push([]);
-  const queue=useMemo(()=>createChatQueue(),[]);
+  const queue=useMemo(()=>createChatQueue(IS_WEB),[]);
   // A single row of cards uses the rest of the window, so conversations get the
   // free space. Native apps keep a fixed height: their keyboard resizes the page.
   const [toolbar,setToolbar]=useState(0);

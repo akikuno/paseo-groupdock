@@ -4,16 +4,20 @@ import {DatabaseSync} from "node:sqlite";
 import {createChatQueue} from "../client/dashboard/chat-queue.ts";
 import {readFinalReplies} from "../server/dashboard/completions.ts";
 
-test("a 3-column grid starts no chats on the header press and only one visible chat per tick",t=>{
+test("a 3-column grid starts no chats on the header press, then the top card, then one visible chat per tick",t=>{
   t.mock.timers.enable({apis:["setTimeout"]});
   const queue=createChatQueue();
   const mounted=[];
-  for(let i=0;i<18;i++)queue.enqueue(Math.floor(i/3),i,()=>mounted.push(i));
+  const leave=Array.from({length:18},(_,i)=>queue.enqueue(Math.floor(i/3),i,()=>mounted.push(i)));
   const visible=(...rows)=>queue.onViewableItemsChanged({viewableItems:rows.map(index=>({index}))});
   assert.deepEqual(mounted,[]);
   t.mock.timers.tick(32);
+  t.mock.timers.tick(1000);
+  // The others wait until the top card is there.
   assert.deepEqual(mounted,[0]);
+  leave[0]();
   t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0,1]);
   t.mock.timers.tick(32);
   t.mock.timers.tick(1000);
   assert.deepEqual(mounted,[0,1,2]);
@@ -23,6 +27,43 @@ test("a 3-column grid starts no chats on the header press and only one visible c
   visible(5);
   t.mock.timers.tick(32);
   assert.deepEqual(mounted,[0,1,2,9,15]);
+});
+
+test("in a browser the other visible chats start at once after the top card",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const queue=createChatQueue(true);
+  const mounted=[];
+  const leave=Array.from({length:9},(_,i)=>queue.enqueue(Math.floor(i/3),i,()=>mounted.push(i)));
+  queue.onViewableItemsChanged({viewableItems:[{index:0},{index:1}]});
+  t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0]);
+  leave[0]();
+  t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0,1,2,3,4,5]);
+});
+
+test("a top card scrolled off the screen before it is there does not hold the others",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const queue=createChatQueue(true);
+  const mounted=[];
+  for(let i=0;i<6;i++)queue.enqueue(Math.floor(i/3),i,()=>mounted.push(i));
+  t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0]);
+  queue.onViewableItemsChanged({viewableItems:[{index:1}]});
+  t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0,3,4,5]);
+});
+
+test("a top card that goes away before it is there does not hold the others",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const queue=createChatQueue(true);
+  const mounted=[];
+  const leave=queue.enqueue(0,0,()=>mounted.push(0));
+  queue.enqueue(0,1,()=>mounted.push(1));
+  t.mock.timers.tick(32);
+  leave();
+  t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0,1]);
 });
 
 test("rapid switching cancels the old category before any of its composers mount",t=>{

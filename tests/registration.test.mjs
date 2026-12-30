@@ -98,13 +98,19 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
     "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss"},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
-    "../web":{CARD_ID:"card:",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
+    "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
     "./order":order,"./status":status,
     "./tabs":tabs,"../../shared/dashboard/usage":{},"../../shared/dashboard/summary":{},"../../shared/dashboard/order":{},"../../shared/dashboard/schedules":{},
     "@getpaseo/plugin/client/ui":{
     useToast:()=>({show(){}}),Modal:{Content:"Content"},ScrollView:"ScrollView",TextInput:"TextInput",FlatList:"FlatList",Icon:"Icon",SidebarRow:"SidebarRow",ComposerPill:"ComposerPill",AgentChat:()=>null
   }};
+  // The chat of a card is the real one, so that its props are checked on the way to Paseo's.
+  const chat=ts.transpileModule(readFileSync(new URL("../client/dashboard/deferred-chat.tsx",import.meta.url),"utf8"),{compilerOptions:{
+    module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText;
+  modules["./deferred-chat"]={};
+  new Function("require","exports",chat)(id=>id==="react/jsx-runtime"?{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})}
+    :id==="react"?{memo:type=>({type}),useCallback:fn=>fn,useEffect:()=>{},useState,useRef:v=>useState({current:v})[0]}:modules[id]??{},modules["./deferred-chat"]);
   new Function("require","exports",outputText)(id=>modules[id]??{},exports);
   const items = new Map();
   const add = key=>item=>{
@@ -176,7 +182,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
       assert.equal(child.props.index,i);
       loading.props.onPress();
       slot=start;
-      const ready=child.type.type(child.props);
+      const ready=child.type.type(child.props).props.children[0].props.children;
       values.length=start;
       return ready;
     };

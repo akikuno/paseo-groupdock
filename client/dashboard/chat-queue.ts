@@ -1,14 +1,22 @@
 // FlatList renders rows beyond the viewport. Let those rows lay out their
 // headers, but wait for visibility before mounting the native chat surface.
 type Job={row:number,index:number,load:()=>void};
-/** One queue for the life of the grid: jobs name their row, so a new column count needs no new queue. */
-export function createChatQueue(){
+/**
+ * One queue for the life of the grid: jobs name their row, so a new column count needs no new queue.
+ * The top card starts alone, to be readable first. `together` starts the other visible ones at once: a browser
+ * draws and measures them in one go, where one by one takes longer altogether. Otherwise they start one per turn.
+ */
+export function createChatQueue(together=false){
   const pending=new Set<Job>();
   // Before the first viewability event, only the first row can start.
   let visible=new Set([0]);
   let timer:ReturnType<typeof setTimeout>|undefined;
+  /** The first chat, until it is there. The others wait for it. */
+  let starting:Job|undefined;
+  let led=false;
 
   function next(){
+    if(starting)return;
     let first:Job|undefined;
     for(const job of pending){
       if(visible.has(job.row) && (!first || job.index<first.index)) first=job;
@@ -25,23 +33,40 @@ export function createChatQueue(){
         timer=undefined;
         const job=next();
         if(!job)return;
-        pending.delete(job);
-        job.load();
+        if(!led){
+          led=true;
+          starting=job;
+          pending.delete(job);
+          job.load();
+        }else for(const each of together?[...pending].filter(j=>visible.has(j.row)):[job]){
+          pending.delete(each);
+          each.load();
+        }
         schedule();
       },32);
     }
   }
+  function finish(job:Job){
+    pending.delete(job);
+    if(starting===job)starting=undefined;
+    schedule();
+  }
   return {
-    /** `row` is the grid row of the card, `index` its place among all cards: earlier cards load first. */
+    /**
+     * `row` is the grid row of the card, `index` its place among all cards: earlier cards load first.
+     * Once loaded, the card calls the returned function when the next one may start, or when it goes away.
+     */
     enqueue(row:number,index:number,load:()=>void){
       const job={row,index,load};
       pending.add(job);
       schedule();
-      return ()=>{pending.delete(job);schedule()};
+      return ()=>finish(job);
     },
     /** The list's items are its rows. */
     onViewableItemsChanged({viewableItems}:{viewableItems:readonly {index:number|null}[]}){
       visible=new Set(viewableItems.flatMap(v=>v.index==null?[]:[v.index]));
+      // Scrolled away: the cards now on the screen do not wait for it.
+      if(starting&&!visible.has(starting.row))starting=undefined;
       schedule();
     }
   };
