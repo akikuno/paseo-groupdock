@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {Keyboard,Platform,Pressable,Text,View,type FlatList as NativeFlatList} from "react-native";
 import type {PluginTheme} from "@getpaseo/plugin";
 import {useWorkspace,type WorkspaceRef} from "@getpaseo/plugin/client";
@@ -76,6 +76,27 @@ export function CardPager({cards,at,settle,load,render}:{
       renderItem={({item,index})=><View accessibilityElementsHidden={index!==at} importantForAccessibility={index===at?"auto":"no-hide-descendants"}
         aria-hidden={index!==at} style={{width,height}}>{render(item,index)}</View>}/>}
   </View>;
+}
+
+/** A keyboard that opens within this time of a touch on a conversation was opened by its composer. */
+const FOCUS=2000;
+
+/**
+ * Whether the keyboard of a phone app is open for a conversation. Paseo limits its composer to a part of what the keyboard
+ * leaves of the conversation's height, which on a card is about one line, so the card then drops everything around it.
+ * Browsers do not count: their composer does not depend on the keyboard.
+ */
+export function useTyping(phone:boolean){
+  const [typing,setTyping]=useState(false);
+  const touched=useRef(-Infinity);
+  const watch=phone&&Platform.OS!=="web";
+  useEffect(()=>{
+    if(!watch)return;
+    const opened=Keyboard.addListener("keyboardDidShow",()=>{if(Date.now()-touched.current<FOCUS)setTyping(true)});
+    const closed=Keyboard.addListener("keyboardDidHide",()=>setTyping(false));
+    return ()=>{opened.remove();closed.remove();setTyping(false)};
+  },[watch]);
+  return {typing,touch:useCallback(()=>{touched.current=Date.now()},[])};
 }
 
 /** While shown, Escape and Android's back button close what it belongs to. */

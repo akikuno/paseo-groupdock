@@ -6,7 +6,7 @@ import {WorkspaceActionsModal} from "../workspace-actions";
 import {matchesSearch,normalizeQuery} from "../../shared/filters";
 import {NewInProject,NewWorkspace} from "./create";
 import {StartChat} from "./start-chat";
-import {CardBar,CardJump,CardMenu,CardPager,Dismiss} from "./phone";
+import {CardBar,CardJump,CardMenu,CardPager,Dismiss,useTyping} from "./phone";
 import {cardAt} from "./card-at";
 import {SearchField} from "./search";
 import {UsageModal,meterColor} from "./usage";
@@ -86,7 +86,7 @@ type Controls={
   chatTouch:(active:boolean)=>void,
   reorder:(from:string,to:string)=>void,
   /** Phone: the card fills the screen, and this puts the way to the other cards around its address. */
-  bar?:(address?:React.ReactNode)=>React.ReactNode, jumping:boolean, stopJump:()=>void,
+  bar?:(address?:React.ReactNode)=>React.ReactNode, /** Leaves the whole card to the conversation. */typing:boolean, jumping:boolean, stopJump:()=>void,
   /** Phone: mounted beside the card on the screen, not seen yet. */
   aside:boolean,
   /** Shows a conversation just started in this card. Absent for a workspace of another host. */
@@ -241,6 +241,8 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
   </Pressable>;
   return <View style={{flexGrow:1,...(controls.bar?{flexShrink:1,flexBasis:0,minHeight:0}:null),minWidth:0,backgroundColor:c.surface0,
     borderRadius:6,paddingHorizontal:10,paddingVertical:6,gap:4,borderWidth:category?.color?2:1,borderColor:category?.color??c.border}}>
+    {/* Hidden, not removed: tabs keep their place. */}
+    <View testID="card-head" style={{gap:4,display:controls.typing?"none":"flex"}}>
     <CardTitle controls={controls} c={c} name={workspaceName||project} pinned={!!w?.pinnedAt}
       project={project} openLabel={t("cards.openSession")} open={navigation && (()=>navigation.openAgent({agentId:a.id,serverId:a.hostId}))}>
       <View style={{flexShrink:1,minWidth:8,flexDirection:"row",alignItems:"center",gap:5}}>
@@ -267,6 +269,7 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
       {controls.find && <IconButton name="Search" label={t("cards.find")} press={()=>controls.find!(target,controls.prefs.aliases?.[target.key]||a.title||t("cards.untitled"))} touch={touch} c={c}/>}
       <IconButton name="Ellipsis" label={t("cards.manageTab")} press={()=>controls.editTab(target,a.title||t("cards.untitled"))} touch={touch} c={c}/>
     </View>
+    </View>
     {starting && controls.started && <StartChat workspace={workspace} colors={c} touch={touch} started={controls.started} close={()=>setStarting(false)}/>}
     {listing && <ChatList sessions={sessions} target={target} pick={pick} c={c} controls={controls}
       start={controls.started && (()=>setStarting(true))} close={()=>setListing(false)}/>}
@@ -281,7 +284,7 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
         <DeferredChat queue={controls.queue} row={controls.row} index={controls.index} hostId={target.hostId} agentId={target.id} muted={muted} preview={controls.aside&&a.requiresAttention}/>
       </ChatBoundary>
     </View>
-    {controls.bar?controls.bar(place):place}
+    {controls.bar?<View style={{display:controls.typing?"none":"flex"}}>{controls.bar(place)}</View>:place}
   </View>;
 }
 
@@ -553,6 +556,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const [reading,setReading]=useState<{key:string,scope:string}|null>(null);
   const [jumping,setJumping]=useState(false);
   const [tools,setTools]=useState(false);
+  const {typing:writing,touch:touchChat}=useTyping(phone);
+  const typing=writing&&!tools;
   const [section,setSection]=useState("");
   const categories=useMemo(()=>categoriesInOrder(order.data),[order.data]);
   const activeGroup=categories.find(g=>g.id===section);
@@ -774,12 +779,12 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       setPinned:on=>{void saveOrTell(api.workspaces.ref(w).setPinned(on).then(()=>true))},
       drag:{row:drag.row(w.key),grip:drag.grip(w.key,muted,touch)},
       usage:percent(info?.used??undefined,info?.maximum??undefined),completed:snapshot?.times.get(w.key),
-      engage:()=>{setTools(false);if(choice)setFocused(choice.key)},chatTouch,
+      engage:()=>{touchChat();setTools(false);if(choice)setFocused(choice.key)},chatTouch,
       workspaceMenu:()=>setManaging(w),
       find:finderReady?(ref,name)=>{setFile(null);setFinding({ref,name,side:(position%columns+0.5)/columns>0.5?"left":"right"})}:undefined,
       prefs,touch,chatHeight,
       bar:phone?address=><CardBar at={position} count={refs.length} go={to=>show(refs[to])} list={()=>{setTools(false);setJumping(!jumping)}} listing={jumping} c={c}>{address}</CardBar>:undefined,
-      aside:phone&&w.key!==shown?.key,jumping,stopJump:()=>setJumping(false),
+      aside:phone&&w.key!==shown?.key,typing,jumping,stopJump:()=>setJumping(false),
       hidden:order.marks.has("hidden","workspaces",w.key),
       toggleCard:()=>order.marks.toggle("hidden","workspaces",w.key),
       started:w.hostId===host.id?agentId=>{
@@ -874,7 +879,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     keyboardShouldPersistTaps="handled" contentContainerStyle={{alignItems:"center",gap:14}}>{children}</ScrollView>;
   // Beside the controls while that leaves them room, otherwise after them.
   const usageBeside=bar>=1200;
-  const header=<View onLayout={event=>setToolbar(event.nativeEvent.layout.height)} style={{gap:4,marginHorizontal:5,marginBottom:4,zIndex:3}}>
+  const header=<View onLayout={event=>setToolbar(event.nativeEvent.layout.height)} style={{display:typing?"none":"flex",gap:4,marginHorizontal:5,marginBottom:4,zIndex:3}}>
     {phone?<View testID="toolbar" style={{gap:4}}>
       {/* Groups are what one swipes through here, so they have the row to themselves; the rest opens below on request. */}
       <View style={{flexDirection:"row",alignItems:"center",gap:8}}>

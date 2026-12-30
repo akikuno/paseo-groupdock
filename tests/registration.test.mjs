@@ -97,7 +97,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../../shared/filters":filtering,
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
-    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss"},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
+    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss",useTyping:()=>({typing:false,touch(){}})},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
     "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
     "./order":order,"./status":status,
@@ -392,7 +392,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     pane().props.close();
     assert.equal(pane(),undefined);
     // Stars and pins show on the card and are switched there.
-    const marksOnCard=()=>{const card=parts()[0];const row=card.type(card.props).props.children[1];
+    const marksOnCard=()=>{const card=parts()[0].props.children[0];const row=card.type(card.props).props.children[1];
       return row.props.children.map(m=>m.type(m.props))};
     assert.deepEqual(marksOnCard().map(m=>m.props.testID),["card-star","card-pin"]);
     await marksOnCard()[0].props.onPress();
