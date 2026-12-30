@@ -966,7 +966,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   </View>;
   const openWorkspace=(workspaceId:string)=>navigation?.openWorkspace({workspaceId,serverId:host.id});
   if(creating) return <React.Fragment>{grid}
-    <NewWorkspace group={activeGroup??null} order={order} groups={groups} theme={theme} open={openWorkspace}
+    <NewWorkspace hostId={host.id} group={activeGroup??null} order={order} groups={groups} theme={theme} open={openWorkspace}
       pick={project=>{setCreating(false);setCreatingIn(project)}} close={()=>setCreating(false)}/>
   </React.Fragment>;
   if(creatingIn) return <React.Fragment>{grid}

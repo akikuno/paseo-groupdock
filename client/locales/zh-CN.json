@@ -340,6 +340,14 @@
     "allHidden": "此处内容已全部隐藏"
   },
   "groupAdd": {
+    "defaultHost": "默认主机",
+    "chooseHost": "选择主机",
+    "thisHost": "本次主机",
+    "defaultHint": "在此设备上点击分组的“＋”时，默认使用这台主机。已有工作区的主机不会改变。",
+    "onceHint": "本次选择不会更改默认主机。",
+    "offline": "{{name}}（离线）",
+    "unavailable": "请检查连接或选择其他主机。",
+    "enableHost": "要浏览文件夹，请在所选主机上启用此版本的 GroupDock。",
     "title": "在 {{name}} 中新建工作区",
     "pickProject": "选择工作区所属的项目",
     "newProject": "将其他文件夹用作新项目…",

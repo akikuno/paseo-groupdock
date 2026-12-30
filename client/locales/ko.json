@@ -340,6 +340,14 @@
     "allHidden": "모두 숨겨져 있습니다"
   },
   "groupAdd": {
+    "defaultHost": "기본 호스트",
+    "chooseHost": "호스트 선택",
+    "thisHost": "이번 호스트",
+    "defaultHint": "이 기기에서 그룹의 ＋를 누르면 먼저 선택됩니다. 기존 작업공간은 원래 호스트에서 열립니다.",
+    "onceHint": "이번 선택은 기본 호스트를 바꾸지 않습니다.",
+    "offline": "{{name}} (연결 안 됨)",
+    "unavailable": "연결을 확인하거나 다른 호스트를 선택해 주세요.",
+    "enableHost": "폴더를 보려면 선택한 호스트에서도 이 버전의 GroupDock을 켜 주세요.",
     "title": "{{name}}에 새 워크스페이스",
     "pickProject": "워크스페이스를 만들 프로젝트 선택",
     "newProject": "다른 폴더를 새 프로젝트로 사용…",
