@@ -4,6 +4,7 @@ import {AgentChat} from "@getpaseo/plugin/client/ui";
 import {useT} from "../i18n";
 import {chatState} from "../web";
 import type {createChatQueue} from "./chat-queue";
+import {useOwnSwipes} from "./swipes";
 
 export type ChatQueue=ReturnType<typeof createChatQueue>;
 const composer={controls:"all"} as const;
@@ -17,9 +18,10 @@ const LOOK=50,TEXT_WAIT=1000,CODE_WAIT=20000;
  */
 let codeThere=false;
 
-export const DeferredChat=memo(function DeferredChat({queue,row,index,hostId,agentId,muted,preview}:{
+export const DeferredChat=memo(function DeferredChat({queue,row,index,hostId,agentId,muted,preview,inList}:{
   queue:ChatQueue,row:number,index:number,hostId:string,agentId:string,muted:string,
-  /** Without a composer Paseo does not take the conversation as seen, so its notice stays. */preview:boolean
+  /** Without a composer Paseo does not take the conversation as seen, so its notice stays. */preview:boolean,
+  /** The card is in a list that scrolls up and down, as the conversation does. */inList:boolean
 }){
   const t=useT();
   const [ready,setReady]=useState(false);
@@ -35,6 +37,7 @@ export const DeferredChat=memo(function DeferredChat({queue,row,index,hostId,age
     return ()=>{if(release.current!==leave)leave()};
   },[ready,queue,row,index]);
   useEffect(()=>settled,[settled]);
+  const touched=useOwnSwipes(box,ready&&inList);
   useEffect(()=>{
     if(!ready)return;
     const began=Date.now();
@@ -58,7 +61,7 @@ export const DeferredChat=memo(function DeferredChat({queue,row,index,hostId,age
     return ()=>clearTimeout(timer);
   },[ready,settled]);
   // Once loaded, keep the live composer mounted while its card is mounted.
-  if(ready) return <View ref={box} style={{flex:1,minHeight:0}}>
+  if(ready) return <View ref={box} onTouchStart={touched} style={{flex:1,minHeight:0}}>
     <View style={{flex:1,minHeight:0,opacity:waiting?0:1}}>
       <AgentChat key={attempt} hostId={hostId} agentId={agentId} composer={preview?false:composer}/>
     </View>

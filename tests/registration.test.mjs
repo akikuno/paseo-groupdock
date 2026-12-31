@@ -66,6 +66,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     groups:{groups:[{id:"home",name:"共同研究",color:"green"},{id:"other",name:"業務"}],membership:{project:"home"},projectOrder:[]},
     marks:marksSettings.schema.parse({}),display:{sort:"created"},workspaces:{projects:{}},pinned:{order:[]}
   };
+  const swipes=[];
   let linkClick;let hostUsage=true;let dragOptions;const moves=[];
   const dock={data:doc,applyMove:async move=>{moves.push(move);return true},marks:{
     has:(kind,type,k)=>doc.marks[kind][type].includes(k),
@@ -99,6 +100,8 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
     "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss",useTyping:()=>({typing:false,touch(){}})},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
     "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
+    // Each conversation is told that a list scrolls around it.
+    "./swipes":{useOwnSwipes:(_,on)=>{swipes.push(on)}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
     "./order":order,"./status":status,
     "./tabs":tabs,"../../shared/dashboard/usage":{},"../../shared/dashboard/summary":{},"../../shared/dashboard/order":{},"../../shared/dashboard/schedules":{},
@@ -184,6 +187,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
       slot=start;
       const ready=child.type.type(child.props).props.children[0].props.children;
       values.length=start;
+      assert.deepEqual(swipes.splice(0),[false,true]);
       return ready;
     };
     const filters=find(list,"status").props.children;
@@ -215,6 +219,8 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     // Each card has a host-owned composer. Neither pressing it nor switching
     // agents mounts a message dialog, opens a screen, or needs a send bridge.
     for(platform of ["ios","android","web"]){
+      // Android gives a conversation its swipes by itself (swipes.ts).
+      const held=platform==="ios";
       for(const [i,ref] of [target,other].entries()){
         const chat=timeline(i);
         assert.equal(chat.type,modules["@getpaseo/plugin/client/ui"].AgentChat);
@@ -227,19 +233,19 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
         const previous=gridRef.current;
         gridRef.current={setNativeProps:({scrollEnabled})=>nativeScroll.push(scrollEnabled)};
         body.onTouchStart();
-        assert.equal(render().props.scrollEnabled,platform==="web");
+        assert.equal(render().props.scrollEnabled,!held);
         body.onTouchEnd({nativeEvent:{touches:[{}]}});
-        assert.equal(render().props.scrollEnabled,platform==="web");
+        assert.equal(render().props.scrollEnabled,!held);
         if(i===0)body.onTouchEnd({nativeEvent:{touches:[]}});
         else body.onTouchCancel();
         assert.equal(render().props.scrollEnabled,true);
-        assert.deepEqual(nativeScroll,platform==="web"?[]:[false,true]);
+        assert.deepEqual(nativeScroll,held?[false,true]:[]);
         // A second finger must not unlock the grid. A fresh swipe on a
         // header must recover even if a disappearing chat missed touchEnd.
         body.onTouchStart();
         const capture=root().props.children.props.onStartShouldSetResponderCapture;
         assert.equal(capture({nativeEvent:{touches:[{},{}]}}),false);
-        assert.equal(render().props.scrollEnabled,platform==="web");
+        assert.equal(render().props.scrollEnabled,!held);
         assert.equal(capture({nativeEvent:{touches:[{}]}}),false);
         assert.equal(render().props.scrollEnabled,true);
         gridRef.current=previous;

@@ -15,7 +15,7 @@ function load(screen){
     useEffect:(run,deps)=>{const cell=hook(()=>({}));if(cell.deps&&deps.every((d,i)=>Object.is(d,cell.deps[i])))return;now.effects.push(()=>{cell.clean?.();cell.deps=deps;cell.clean=run()})}};
   const modules={react,"react/jsx-runtime":{jsx:(type,props,key)=>({type,props,key}),jsxs:(type,props,key)=>({type,props,key})},
     "react-native":{Pressable:"Pressable",Text:"Text",View:"View"},"@getpaseo/plugin/client/ui":{AgentChat:"AgentChat"},
-    "../i18n":{useT:()=>key=>key},"../web":{chatState:()=>screen.state}};
+    "../i18n":{useT:()=>key=>key},"../web":{chatState:()=>screen.state},"./swipes":{useOwnSwipes(){}}};
   const exports={};
   new Function("require","exports",code)(id=>modules[id],exports);
   return props=>{

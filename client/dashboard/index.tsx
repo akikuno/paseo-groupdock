@@ -281,7 +281,7 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
       style={{...(controls.bar?{flex:1,minHeight:0}:{height:controls.chatHeight,flexShrink:0}),overflow:"hidden",backgroundColor:c.surface0,
         borderTopWidth:1,borderColor:c.border}}>
       <ChatBoundary key={target.key} c={c} message={t("cards.chatFailed")}>
-        <DeferredChat queue={controls.queue} row={controls.row} index={controls.index} hostId={target.hostId} agentId={target.id} muted={muted} preview={controls.aside&&a.requiresAttention}/>
+        <DeferredChat queue={controls.queue} row={controls.row} index={controls.index} hostId={target.hostId} agentId={target.id} muted={muted} preview={controls.aside&&a.requiresAttention} inList={!controls.bar}/>
       </ChatBoundary>
     </View>
     {controls.bar?<View style={{display:controls.typing?"none":"flex"}}>{controls.bar(place)}</View>:place}
@@ -706,12 +706,12 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       if(moved&&move.group!==undefined)toast.show(effect(move));
     }
   });
-  // AgentChat owns its native vertical list. Keep the outer list from
-  // intercepting its swipe without claiming the responder from the composer.
+  // iOS: the list of cards stays still while a finger is on a conversation, without
+  // claiming the responder from the composer. On Android this comes too late: see swipes.ts.
   const [inChat,setInChat]=useState(false);
   const chatActive=useRef(false);
   function chatTouch(active:boolean){
-    if(!mobile||phone||chatActive.current===active)return;
+    if(layout.platform!=="ios"||phone||chatActive.current===active)return;
     chatActive.current=active;
     // Apply immediately, before a dashboard render can delay the first move.
     list.current?.setNativeProps?.({scrollEnabled:!active&&!drag.locked});
@@ -930,7 +930,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       {jumping && <CardJump cards={refs} current={shown.key} starred={key=>order.marks.has("starred","workspaces",key)} height={chatHeight} c={c}
         go={key=>show(refs.find(w=>w.key===key))} close={()=>setJumping(false)}/>}
     </View>}
-  </View>:<FlatList<readonly WorkspaceRef[]> ref={list} scrollEnabled={!drag.locked&&!(mobile&&inChat)} scrollEventThrottle={16}
+  </View>:<FlatList<readonly WorkspaceRef[]> ref={list} scrollEnabled={!drag.locked&&!inChat} scrollEventThrottle={16}
     onScroll={event=>{scroll.current.offset=event.nativeEvent.contentOffset.y}} onContentSizeChange={(_,height)=>{scroll.current.content=height}} testID="tile-grid" onLayout={event=>setPage(event.nativeEvent.layout.height)} data={rows}
     style={{flex:1,backgroundColor:c.surface0}} contentContainerStyle={{padding:6}}
     // A row keeps its place and each card its key, so cards that stay in their row keep their conversation.
