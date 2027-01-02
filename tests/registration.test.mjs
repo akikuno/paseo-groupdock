@@ -108,7 +108,8 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
   };
   const swipes=[];
   let openedSettings=0;
-  let linkClick;let hostUsage=true;let dragOptions;const moves=[];
+  let linkClick,chatCss;let hostUsage=true;let dragOptions;const moves=[];
+  const weekly=[{label:"Fable",percent:76,retained:false}];
   const dock={data:doc,applyMove:async move=>{moves.push(move);return true},marks:{
     has:(kind,type,k)=>doc.marks[kind][type].includes(k),
     toggle:async(kind,type,k)=>{
@@ -132,7 +133,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
           parentAgentId:ref===target||ref===other?null:target.id,parentAgent:ref===target||ref===other?null:target,
           lastActivityAt:ref===target?"2026-12-28T09:00:00Z":"2026-12-27T10:00:00Z",
           status:ref===other||ref===target&&!running?"idle":"running"})),q)},
-    "@tanstack/react-query":{useQuery:({queryKey})=>queryKey[1]==="weekly"?{data:[{label:"Fable",percent:76,retained:false}]}:queryKey[1]==="overview"?{async refetch(){return {data:reloaded??this.data}},data:[
+    "@tanstack/react-query":{useQuery:({queryKey})=>queryKey[1]==="weekly"?{data:weekly}:queryKey[1]==="overview"?{async refetch(){return {data:reloaded??this.data}},data:[
       {id:other.id,updated:updatedAt,used:7,maximum:10,finished:Date.parse("2026-12-28T10:00:00Z")},
       {id:target.id,updated:updatedAt,finished:Date.parse("2026-12-28T09:00:00Z")}
     ]}:{}},
@@ -140,7 +141,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
     "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss",useTyping:()=>({typing:false,touch(){}})},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
-    "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostSettings:()=>++openedSettings,clearSettingsVisit(){},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
+    "../web":{CARD_ID:"card:",IS_WEB:true,useStyleSheet:css=>{chatCss=css},chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostSettings:()=>++openedSettings,clearSettingsVisit(){},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     // Each conversation is told that a list scrolls around it.
     "./swipes":{useOwnSwipes:(_,on)=>{swipes.push(on)}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
@@ -182,7 +183,12 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     const screen=render();
     assert.equal(screen.props.style.backgroundColor,surface0);
     assert.equal(screen.props.data.length,2);
-    const list=screen.props.ListHeaderComponent;
+    // The dashboard controls stay above the scrolling cards, including on tablets.
+    const dashboardHeader=()=>find(root().props.children,"dashboard-header");
+    const list=dashboardHeader();
+    assert.equal(screen.props.ListHeaderComponent,undefined);
+    assert.equal(find(screen,"toolbar"),undefined);
+    assert.ok(find(list,"toolbar"));
     const gear=find(list,"paseo-settings");
     assert.equal(gear.props.accessibilityLabel,"Paseoの設定");
     const beforeSettings=openedSettings;
@@ -202,6 +208,16 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     assert.equal(usageView()[1].props.meters[0].label,"Fable");
     usageView()[1].props.close();
     assert.equal(usageView()[1],false);
+    hostUsage=true;
+    weekly.push({label:"Antigravity",percent:4,retained:false});
+    const bar=usageView()[0];
+    assert.equal(bar.props.children[1][1].props.children[0].props.children,"Antigravity");
+    bar.props.onPress();
+    const detail=usageView()[1].props;
+    assert.equal(ja("cards.meter",{name:detail.meters[1].label}),"Antigravity・週間");
+    assert.equal(detail.meters[1].percent,4);
+    detail.close();
+    weekly.pop();
     values.length=usageSlots;
     assert.equal(meter.props.children[0].props.children,"Fable");
     assert.equal(meter.props.children[1].props.children.props.style.width,"76%");
@@ -298,6 +314,9 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
         assert.equal(chat.props.hostId,ref.hostId);
         assert.equal(chat.props.composer.controls,"all");
         const body=parts(i).at(-2).props;
+        assert.equal(body.testID,"groupdock-chat");
+        assert.ok(chatCss.trimStart().startsWith(`[data-testid="${body.testID}"] a[href]`));
+        assert.match(chatCss.split("}")[0],/text-decoration-line:\s*underline !important/);
         const nativeScroll=[];
         const gridRef=render().props.ref;
         const previous=gridRef.current;
@@ -340,7 +359,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     assert.equal(active,"tab-0");
     active="tab-agent"; // A change in Paseo must flow back to the grid.
     assert.equal(timeline().props.agentId,target.id);
-    const picker=()=>find(render().props.ListHeaderComponent,"columns").props.children;
+    const picker=()=>find(dashboardHeader(),"columns").props.children;
     const widgets=()=>{const p=picker();return p.type(p.props).props.children};
     for(const count of [1,2,3,4,6,8,12]){
       picker();
@@ -394,7 +413,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     };
     const content=()=>modal().props.children.props.children;
     const controls=()=>cardAt().props.controls;
-    const header=()=>render().props.ListHeaderComponent.props.children;
+    const header=()=>dashboardHeader().props.children;
     const sort=()=>find(header(),"sort").props.children;
     const timeButton=sort().props.children[1];
     running=true;

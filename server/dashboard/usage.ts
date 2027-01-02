@@ -25,12 +25,18 @@ export function weeklyMeters(entries:unknown){
     const source=parsed.data;
     const retained=source.report.status!=="available";
     const current=retained?source.lastSuccessful?.report:source.report;
-    for(const w of current?.windows??[]){
-      if(w.durationSeconds!==604800 && !/^weekly($|_)/.test(w.id))continue;
+    const antigravity=source.sourceId==="antigravity";
+    const windows=(current?.windows??[]).flatMap(w=>{
+      if(w.durationSeconds!==604800 && !/^weekly($|_)/.test(w.id) && !(antigravity&&w.id.endsWith("-weekly")))return [];
       const used=w.usedPct??(w.remainingPct==null?null:100-w.remainingPct);
-      if(used==null)continue;
+      return used==null?[]:[{w,used}];
+    });
+    // These are independent limits. Show the fullest weekly window per account,
+    // keeping its own reset time and comparing the percentages before rounding.
+    if(antigravity)windows.sort((a,b)=>b.used-a.used||Number(!!b.w.resetsAt)-Number(!!a.w.resetsAt));
+    for(const {w,used} of antigravity?windows.slice(0,1):windows){
       const provider=source.sourceId==="claude"?"Claude":source.sourceLabel;
-      const name=w.id==="weekly_model_fable"?"Fable":
+      const name=antigravity?"Antigravity":w.id==="weekly_model_fable"?"Fable":
         w.id==="weekly"||w.label==="Weekly"?provider:provider+" "+w.label.replace(/^Weekly · /,"");
       const count=(counts.get(name)??0)+1;
       counts.set(name,count);

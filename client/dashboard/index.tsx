@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
 import {AppState, Pressable, Text, View, type FlatList as NativeFlatList, type ScrollView as NativeScrollView} from "react-native";
-import {CARD_ID,IS_WEB,clearSettingsVisit,labelCloseButton,onCardLink,openHostSettings,openHostUsage} from "../web";
+import {CARD_ID,IS_WEB,clearSettingsVisit,labelCloseButton,onCardLink,openHostSettings,openHostUsage,useStyleSheet} from "../web";
 import {GroupEditorModal} from "../group-editor";
 import {WorkspaceActionsModal} from "../workspace-actions";
 import {matchesSearch,normalizeQuery} from "../../shared/filters";
@@ -76,6 +76,19 @@ class ChatBoundary extends React.Component<{children:React.ReactNode,c:Colors,me
 }
 // Everything of a card around its conversation, with the paddings of the grid.
 const CARD_CHROME=136;
+// Paseo sets link styles inline and only underlines on hover. Tint the surrounding
+// text colour so the same rule follows light and dark themes without a re-render.
+const CHAT_LINK='[data-testid="groupdock-chat"] a[href]:not([contenteditable="true"] *)';
+const CHAT_LINK_CSS=`
+${CHAT_LINK} {
+  color: color-mix(in srgb, currentColor 45%, #087fff) !important;
+  text-decoration-line: underline !important;
+  text-decoration-color: currentColor !important;
+  text-underline-offset: 0.18em;
+}
+${CHAT_LINK} :is(span, strong, em, code) { color: inherit !important; }
+${CHAT_LINK}:is(:hover, :focus-visible) { text-decoration-thickness: 2px !important; }
+`;
 const viewability={itemVisiblePercentThreshold:1};
 type Prefs=z.output<typeof layoutSettings.schema>;
 type Controls={
@@ -300,7 +313,7 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c}:{
       start={controls.started && (()=>setStarting(true))} close={()=>setListing(false)}/>}
     {/* Keep the host composer in the screen's provider tree. It owns IME,
         draft, dictation and sending. Native keyboard translation needs room. */}
-    <View onTouchStart={()=>{controls.chatTouch(true);controls.engage()}} onPointerDown={controls.engage}
+    <View testID="groupdock-chat" onTouchStart={()=>{controls.chatTouch(true);controls.engage()}} onPointerDown={controls.engage}
       onTouchEnd={event=>{if(!event.nativeEvent.touches.length)controls.chatTouch(false)}}
       onTouchCancel={()=>controls.chatTouch(false)}
       style={{...(controls.bar?{flex:1,minHeight:0}:{height:controls.chatHeight,flexShrink:0}),overflow:"hidden",backgroundColor:c.surface0,
@@ -421,8 +434,10 @@ function WeeklyUsage({hostId,host,c}:{hostId:string,host:string,c:Colors}){
   if(!query.data?.length) return <Text style={{fontSize:12,color:c.foregroundMuted}}>
     {query.isPending?t("cards.usageLoading"):t("cards.usageUnknown")}
   </Text>;
-  // The same details as the sidebar's usage button, which only the web and desktop app can press from here.
-  return <><Pressable testID="usage-open" accessibilityRole="button" accessibilityLabel={t("cards.usageDetails")} onPress={()=>{if(!openHostUsage())setOpen(true)}}
+  // Paseo's own usage window lists the two Antigravity limits separately.
+  // In that case use the same summary as the dashboard, even with the sidebar open.
+  const summarized=query.data.some(m=>m.label==="Antigravity");
+  return <><Pressable testID="usage-open" accessibilityRole="button" accessibilityLabel={t("cards.usageDetails")} onPress={()=>{if(summarized||!openHostUsage())setOpen(true)}}
     style={{flexDirection:"row",flexShrink:1,alignSelf:"stretch",alignItems:"center",gap:8}}>
     <Text accessibilityLabel={t("cards.usageWeekly")} style={{fontSize:12,color:c.foregroundMuted}}>{t("cards.weekly")}</Text>
     {query.data.map(({label,percent,retained})=>
@@ -592,6 +607,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   useEffect(()=>{opened.current++},[file,finding]);
   const finderReady=useChatFinderReady();
   const cardRefs=useRef(new Map<string,WorkspaceRef>());
+  useStyleSheet(CHAT_LINK_CSS);
   useEffect(()=>onCardLink((href,card,side)=>{
     const ref=cardRefs.current.get(card);
     // Files are read by this screen's host.
@@ -850,12 +866,13 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const queue=useMemo(()=>createChatQueue(IS_WEB),[]);
   // A single row of cards uses the rest of the window, so conversations get the
   // free space. Native apps keep a fixed height: their keyboard resizes the page.
-  const [toolbar,setToolbar]=useState(0);
+  // On phones page includes the toolbar. Elsewhere it measures just the list.
+  const [phoneToolbar,setPhoneToolbar]=useState(0);
   const [bar,setBar]=useState(0);
   const [frameWidth,setFrameWidth]=useState(0);
   const [look,changeLook]=useLook();
   const paneSize={frame:frameWidth,share:(chosenPane===undefined?prefs.paneShare:chosenPane)??undefined,choose:(share?:number)=>setChosenPane(share??null)};
-  const chatHeight=phone?Math.max(120,page-toolbar-86):mobile?560:refs.length>columns?420:Math.max(420,page-toolbar-CARD_CHROME);
+  const chatHeight=phone?Math.max(120,page-phoneToolbar-86):mobile?560:refs.length>columns?420:Math.max(420,page-CARD_CHROME);
   function pick(w:WorkspaceRef,ref:Ref){
     if(!hasTabs.has(w.key)){
       setFocused(null);
@@ -999,7 +1016,8 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     style={{...frame,height:height+2,width:touch?44:34,justifyContent:"center"}}>
     <Icon name="Settings" size={touch?19:16} color={c.foreground}/>
   </Pressable>;
-  const header=<View onLayout={event=>setToolbar(event.nativeEvent.layout.height)} style={{display:typing?"none":"flex",gap:4,marginHorizontal:5,marginBottom:4,zIndex:3}}>
+  const header=<View testID="dashboard-header" onLayout={phone?event=>setPhoneToolbar(event.nativeEvent.layout.height):undefined}
+    style={{display:typing?"none":"flex",gap:4,marginHorizontal:5,marginBottom:4,zIndex:3}}>
     {phone?<View testID="toolbar" style={{gap:4}}>
       {/* Groups are what one swipes through here, so they have the row to themselves; the rest opens below on request. */}
       <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
@@ -1033,13 +1051,18 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     {!refs.length && <Text style={{color:muted}}>{runs.isPending?t("cards.runsLoading"):t("cards.noMatch")}</Text>}
   </View>;
   const held=drag.dragging!==null?refs.find(r=>r.key===drag.dragging):undefined;
-  const grid=<View ref={drag.frame} {...drag.handlers}
+  const grid=<View {...drag.handlers}
     onStartShouldSetResponderCapture={event=>{
       // A card removed mid-gesture can miss the release. Reset on the next first finger.
       if(mobile&&event.nativeEvent.touches.length===1)chatTouch(false);
       return drag.handlers?.onStartShouldSetResponderCapture?.(event)??false;
     }}
     onLayout={event=>setFrameWidth(event.nativeEvent.layout.width)} style={{flex:1,minHeight:0,overflow:"hidden",backgroundColor:c.surface0}}>
+  {/* Keep the controls above the list. On short screens even a wrapped toolbar must leave room for cards. */}
+  {!phone && <ScrollView style={{flexGrow:0,maxHeight:"45%"}} contentContainerStyle={{paddingHorizontal:6,paddingTop:6}}
+    keyboardShouldPersistTaps="handled">{header}</ScrollView>}
+  {/* Measure only the card viewport for drag positions and edge scrolling. */}
+  <View ref={drag.frame} style={{flex:1,minHeight:0,overflow:"hidden"}}>
   {phone?<View testID="phone-card" onLayout={event=>setPage(event.nativeEvent.layout.height)} style={{flex:1,minHeight:0,padding:6}}>
     {header}
     {shown && <View style={{flex:1,minHeight:0}}>
@@ -1050,9 +1073,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     </View>}
   </View>:<FlatList<readonly WorkspaceRef[]> ref={list} scrollEnabled={!drag.locked&&!inChat} scrollEventThrottle={16}
     onScroll={event=>{scroll.current.offset=event.nativeEvent.contentOffset.y}} onContentSizeChange={(_,height)=>{scroll.current.content=height}} testID="tile-grid" onLayout={event=>setPage(event.nativeEvent.layout.height)} data={rows}
-    style={{flex:1,backgroundColor:c.surface0}} contentContainerStyle={{padding:6}}
+    style={{flex:1,backgroundColor:c.surface0}} contentContainerStyle={{paddingHorizontal:6,paddingBottom:6}}
     // A row keeps its place and each card its key, so cards that stay in their row keep their conversation.
-    ListHeaderComponent={header} keyExtractor={(row,i)=>columns===1&&row.length?row[0].key:String(i)} keyboardShouldPersistTaps="handled"
+    keyExtractor={(row,i)=>columns===1&&row.length?row[0].key:String(i)} keyboardShouldPersistTaps="handled"
     // Rows far away are not measured yet: go near, then to the row itself.
     onScrollToIndexFailed={({index:row,averageItemLength})=>{
       list.current?.scrollToOffset({offset:averageItemLength*row,animated:false});
@@ -1069,6 +1092,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       </View>)}
     </View>}/>}
     {held && <HeldLabel item={held} position={drag.position} effect={drag.target?effect(planned):t("cards.dragOn")} theme={theme}/>}
+  </View>
     {linked && <LinkedFile key={linked.ref.key+linked.href} link={linked} open={next=>{setLinked(null);if(next)openFile(next)}}/>}
     {finding && !file && <FinderPane finding={finding} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} openChat={openChat} close={()=>setFinding(null)}/>}
     {file && <FilePane key={JSON.stringify([host.id,file.workspaceId,file.path,file.download])} hostId={host.id} file={file} look={look} change={changeLook} size={paneSize} theme={theme} narrow={frameWidth<900} escape={drag.dragging===null} show={openFile} download={download} close={()=>setFile(null)} openInWorkspace={isFolder=>{

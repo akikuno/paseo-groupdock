@@ -523,7 +523,7 @@
     "minutes": "{{m}}分",
     "resetsIn": "{{left}}後にリセット · {{at}}",
     "reset": "リセット {{at}}",
-    "meter": "{{name}} · 週間",
+    "meter": "{{name}}・週間",
     "used": "{{percent}}% 使用済み",
     "newIn": "{{project}}に新規ワークスペース",
     "states": {
