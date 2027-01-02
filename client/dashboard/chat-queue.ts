@@ -14,9 +14,10 @@ export function createChatQueue(together=false){
   /** The first chat, until it is there. The others wait for it. */
   let starting:Job|undefined;
   let led=false;
+  let paused=false;
 
   function next(){
-    if(starting)return;
+    if(starting||paused)return;
     let first:Job|undefined;
     for(const job of pending){
       if(visible.has(job.row) && (!first || job.index<first.index)) first=job;
@@ -52,6 +53,11 @@ export function createChatQueue(together=false){
     schedule();
   }
   return {
+    // Keep existing composers mounted. Only defer the next batch of chat renders.
+    setPaused(value:boolean){
+      paused=value;
+      schedule();
+    },
     /**
      * `row` is the grid row of the card, `index` its place among all cards: earlier cards load first.
      * Once loaded, the card calls the returned function when the next one may start, or when it goes away.

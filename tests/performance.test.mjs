@@ -29,6 +29,21 @@ test("a 3-column grid starts no chats on the header press, then the top card, th
   assert.deepEqual(mounted,[0,1,2,9,15]);
 });
 
+test("settings pauses pending chat mounts, including the batch released by the first chat",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const queue=createChatQueue(true);
+  const mounted=[];
+  const done=[0,1,2].map(i=>queue.enqueue(0,i,()=>mounted.push(i)));
+  t.mock.timers.tick(32);
+  queue.setPaused(true);
+  done[0]();
+  t.mock.timers.tick(5000);
+  assert.deepEqual(mounted,[0]);
+  queue.setPaused(false);
+  t.mock.timers.tick(32);
+  assert.deepEqual(mounted,[0,1,2]);
+});
+
 test("in a browser the other visible chats start at once after the top card",t=>{
   t.mock.timers.enable({apis:["setTimeout"]});
   const queue=createChatQueue(true);

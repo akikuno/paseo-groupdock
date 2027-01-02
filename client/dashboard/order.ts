@@ -34,8 +34,8 @@ export function categoryFor(doc:Order["groups"]|undefined,project:string|undefin
   return {name:group.name, color:groupColor(doc.groups,group,muted)};
 }
 
-export function hiddenKeys(groups:readonly Group[],order?:Order,manage=false){
-  const keys=new Set(manage?[]:order?.marks.hidden.workspaces);
+export function hiddenKeys(groups:readonly Group[],order?:Order){
+  const keys=new Set(order?.marks.hidden.workspaces);
   if(!order) return keys;
   const {hidden}=order.marks;
   for(const project of groups){

@@ -185,7 +185,16 @@ interface Page {
 export function labelCloseButton(label: string, color: string): () => void {
   const page = (globalThis as { document?: Page }).document;
   if (!IS_WEB || !page) return () => {};
-  const close = `:has(> [data-testid="plugin-surface-body"] [data-testid="tile-grid"]) [data-testid="plugin-surface-close"]`;
+  // Scope the rule to this header once. A global :has() selector otherwise needs
+  // to track the whole conversation tree even while another screen is opening.
+  type Header = {setAttribute(name:string,value:string):void;removeAttribute(name:string):void};
+  type Element = Header & { closest(selector:string):Element|null; parentElement:Element|null; querySelector(selector:string):Element|null };
+  const doc = page as Page & Pick<Element,"querySelector">;
+  const body = doc.querySelector('[data-testid="tile-grid"]')?.closest('[data-testid="plugin-surface-body"]');
+  const button = body?.parentElement?.querySelector('[data-testid="plugin-surface-close"]');
+  if (!button) return () => {};
+  button.setAttribute("data-groupdock-close", "");
+  const close = '[data-groupdock-close]';
   const style = page.createElement("style");
   style.textContent = `
 ${close} { width: auto !important; padding: 0 8px !important; }
@@ -194,7 +203,78 @@ ${close}::after { content: ${JSON.stringify(label)}; font: 13px system-ui, sans-
 ${close}:hover::after { opacity: 1; }
 `;
   page.head.appendChild(style);
-  return () => style.remove();
+  return () => {
+    style.remove();
+    button.removeAttribute("data-groupdock-close");
+  };
+}
+
+type HistoryEntry = { key: string; url: string; index: number; sameDocument: boolean };
+type SettingsWindow = {
+  document: { querySelector(selector: string): { click(): void } | null };
+  navigation?: { currentEntry?: HistoryEntry; entries(): HistoryEntry[] };
+  history: { go(delta: number): void };
+  location: { pathname: string };
+  addEventListener(type: "click" | "popstate", listener: (event: LinkClick) => void, capture: boolean): void;
+  removeEventListener(type: "click" | "popstate", listener: (event: LinkClick) => void, capture: boolean): void;
+};
+let endVisit: (() => void) | undefined;
+export function clearSettingsVisit() {
+  endVisit?.();
+  endVisit = undefined;
+}
+
+/** Paseo's desktop Back button opens the last workspace. Only for a visit from
+ * our gear, use browser Back instead, including Paseo's unsaved-edits guard.
+ * The plugin stays loaded while the dashboard itself can be unmounted. */
+function watchSettingsVisit(win: SettingsWindow, origin: HistoryEntry | undefined, pause: (value: boolean) => void) {
+  const nav = win.navigation;
+  if (!nav || !origin || origin.index < 0) return;
+  const isSettings = (path: string) => /^\/settings(?:\/|$)/.test(path);
+  const leave = () => {
+    if (!isSettings(win.location.pathname)) clearSettingsVisit();
+  };
+  const click = (event: LinkClick) => {
+    if (!isSettings(win.location.pathname)) return clearSettingsVisit();
+    if (!event.target?.closest?.('[data-testid="settings-back-to-workspace"],[data-testid="settings-render-error-back"]')) return;
+    const current = nav.currentEntry;
+    const entries = nav.entries();
+    const from = entries.findIndex(e => e.key === origin.key && e.sameDocument);
+    if (!current || from < 0 || current.index <= from ||
+      !entries.slice(from+1,current.index+1).every(e => e.sameDocument && isSettings(new URL(e.url).pathname))) {
+      clearSettingsVisit();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    win.history.go(from - current.index);
+  };
+  pause(true);
+  // Never stall chat loading if the host ignores navigation or replaces its history.
+  const check = setTimeout(leave, 1500);
+  win.addEventListener("click", click, true);
+  win.addEventListener("popstate", leave, false);
+  endVisit = () => {
+    clearTimeout(check);
+    pause(false);
+    win.removeEventListener("click", click, true);
+    win.removeEventListener("popstate", leave, false);
+  };
+}
+
+/** client.openSettings only opens plugin pages. The host's own button stays mounted
+ * when the desktop sidebar is collapsed. */
+export function openHostSettings(pause: (value: boolean) => void): boolean {
+  if (!IS_WEB) return false;
+  const win = globalThis as unknown as SettingsWindow;
+  const button = win.document?.querySelector('[data-testid="sidebar-settings"]');
+  if (!button) return false;
+  clearSettingsVisit();
+  // The sidebar handler can push a new history entry before click() returns.
+  const origin = win.navigation?.currentEntry;
+  button.click();
+  watchSettingsVisit(win, origin, pause);
+  return true;
 }
 
 /**

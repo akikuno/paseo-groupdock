@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react";
 import {AppState, Pressable, Text, View, type FlatList as NativeFlatList, type ScrollView as NativeScrollView} from "react-native";
-import {CARD_ID,IS_WEB,labelCloseButton,onCardLink,openHostUsage} from "../web";
+import {CARD_ID,IS_WEB,clearSettingsVisit,labelCloseButton,onCardLink,openHostSettings,openHostUsage} from "../web";
 import {GroupEditorModal} from "../group-editor";
 import {WorkspaceActionsModal} from "../workspace-actions";
 import {matchesSearch,normalizeQuery} from "../../shared/filters";
@@ -60,8 +60,8 @@ const layoutSettings=defineSettings({id:"tile-layout",scope:"device",version:1,
 type WorkspaceRef=Exclude<Parameters<typeof useWorkspace>[0],string>;
 type Colors=PluginScreenProps["theme"]["colors"];
 const filters=[
-  {id:0,label:"cards.all",detail:"cards.allStates"},{id:2,label:"cards.working"},{id:1,label:"cards.error"},
-  {id:3,label:"cards.idle",detail:"cards.idleDetail"}
+  {id:0,label:"cards.all",detail:"cards.allStates"},{id:2,label:"statusSection.working",detail:"cards.working"},{id:1,label:"cards.error"},
+  {id:3,label:"statusSection.done",detail:"cards.idleDetail"}
 ] as const;
 // A failing host chat should not take down the other workspaces.
 class ChatBoundary extends React.Component<{children:React.ReactNode,c:Colors,message:string},{failed:boolean}> {
@@ -79,6 +79,7 @@ const CARD_CHROME=136;
 const viewability={itemVisiblePercentThreshold:1};
 type Prefs=z.output<typeof layoutSettings.schema>;
 type Controls={
+  chooseGroup:()=>void,showGroupName:boolean,groups:Order["groups"],
   queue:ChatQueue,row:number,index:number,starred:boolean,projectStarred:boolean,
   toggleStar:()=>void,setPinned:(on:boolean)=>void,drag:{row:ViewProps,grip:React.ReactNode},
   usage:number|null,completed?:number,prefs:Prefs,editTab:(ref:Ref,title:string)=>void,
@@ -103,12 +104,11 @@ function Option({item,current,pick,c,controls,placed,scope}:{item:Ref,current:bo
     // Mobile browsers can synthesize a context menu after a long touch.
     if(event.nativeEvent?.button===2 && event.nativeEvent.pointerType!=="touch")open();
   }};
-  const hidden=controls.prefs.hiddenTabs?.includes(item.key);
   return <Pressable {...context} ref={node=>{if(scope)bindTab(node,scope,item.id,controls.reorder)}} accessibilityRole="button" accessibilityState={{selected:current}} onLayout={event=>placed?.(event.nativeEvent.layout.x)}
-    onPress={()=>hidden?open():pick(item)}
+    onPress={()=>pick(item)}
     style={{maxWidth:185,paddingHorizontal:8,justifyContent:"center",height:controls.touch?42:30,borderBottomWidth:2,borderBottomColor:current?c.foreground:c.border}}>
     <Text numberOfLines={1} style={{fontSize:13,color:current?c.foreground:c.foregroundMuted,fontWeight:current?"600":"400"}}>
-      {hidden?t("cards.hiddenTab",{name:shown}):shown}
+      {shown}
     </Text>
   </Pressable>;
 }
@@ -128,8 +128,9 @@ function MarkButton({kind,on,press,touch,c}:{kind:"star"|"pin",on:boolean,press:
       :<Icon name={kind==="star"?"Star":"Pin"} size={14} color={c.foregroundMuted}/>}
   </Pressable>;
 }
-// One line for every card: project › workspace (the tabs below name the conversation), status, open and hide.
-function CardTitle({controls,c,name,pinned,project,open,openLabel,children}:{
+// Project › workspace (the tabs below name the conversation), status, open and hide.
+function CardTitle({controls,c,name,pinned,project,projectKey,open,openLabel,children}:{
+  projectKey?:string,
   controls:Controls,c:Colors,name?:string|null,pinned:boolean,project?:string|null,open?:()=>void,openLabel:string,children?:React.ReactNode
 }){
   const t=useT();
@@ -139,21 +140,44 @@ function CardTitle({controls,c,name,pinned,project,open,openLabel,children}:{
   const mark=(kind:"star"|"pin",on:boolean,press:()=>void)=>(on||!touch) && <MarkButton kind={kind} on={on} press={press} touch={touch} c={c}/>;
   // The star stands before the whole address, so it also shows the project's. That one covers other cards too: the menu switches it.
   const byProject=controls.projectStarred;
-  return <View testID="card-title" {...row} style={[{flexDirection:"row",alignItems:"center",gap:touch?4:6},row.style]}>
+  const group=categoryFor(controls.groups,projectKey,c.foregroundMuted);
+  const groupLabel=group?.name??t("cards.addToGroup");
+  const groupButton=!!projectKey && <Pressable testID="card-group" accessibilityRole="button"
+    accessibilityLabel={group?t("cards.group")+" · "+group.name+" · "+t("common.moveToGroup"):groupLabel}
+    onPress={controls.chooseGroup}
+    style={{flexDirection:"row",alignItems:"center",justifyContent:"center",alignSelf:"center",gap:4,
+      height:touch?40:26,width:controls.showGroupName?undefined:touch?36:26,maxWidth:146,paddingHorizontal:6,
+      backgroundColor:c.surface2,borderRadius:6,overflow:"hidden"}}>
+    <Icon name={group?"Folder":"FolderPlus"} size={touch?16:14} color={group?.color??c.foregroundMuted}/>
+    {controls.showGroupName && <Text numberOfLines={1} ellipsizeMode="tail" style={{flexShrink:1,minWidth:0,color:c.foreground,fontSize:12}}>{groupLabel}</Text>}
+    {controls.showGroupName && <Icon name="ChevronDown" size={12} color={c.foregroundMuted}/>}
+  </Pressable>;
+  // On native, shrinking several rows by their intrinsic text widths can push the buttons off the card.
+  // Give the workspace what remains after the project and state, even for an unbroken name.
+  const labels=<>
+    {!!project && project!==name && <Text testID="card-project" numberOfLines={1} ellipsizeMode="tail"
+      style={{maxWidth:touch?"30%":undefined,flexShrink:touch?0:3,minWidth:0,color:c.foregroundMuted,fontSize:13}}>{project} ›</Text>}
+    <Pressable accessibilityRole="button" accessibilityLabel={t("cards.manageWorkspace")} onPress={controls.workspaceMenu}
+      style={{flex:touch?1:undefined,flexShrink:1,minWidth:0,overflow:touch?"hidden":undefined,flexDirection:"row",gap:3,height:touch?42:28,alignItems:"center"}}>
+      <Text numberOfLines={1} ellipsizeMode="tail" style={{flexShrink:1,minWidth:0,color:c.foreground,fontSize:15,fontWeight:"700"}}>{name}</Text>
+      <View style={{flexShrink:0}}><Icon name="ChevronDown" size={14} color={c.foregroundMuted}/></View>
+    </Pressable>
+    {!touch && groupButton}
+    {!touch && <View style={{flex:1}}/>}
+    {children}
+  </>;
+  return <View testID="card-title" {...row} style={[{flexDirection:"row",alignItems:"center",gap:touch?4:6},
+    touch&&{flexWrap:"wrap",overflow:"hidden"},row.style]}>
     {grip}
     <View style={{flexDirection:"row",gap:2}}>
       {mark("star",controls.starred||byProject,byProject?controls.workspaceMenu:controls.toggleStar)}
       {mark("pin",pinned,()=>controls.setPinned(!pinned))}
     </View>
-    {!!project && project!==name && <Text testID="card-project" numberOfLines={1} style={{flexShrink:3,minWidth:0,color:c.foregroundMuted,fontSize:13}}>{project} ›</Text>}
-    <Pressable accessibilityRole="button" accessibilityLabel={t("cards.manageWorkspace")} onPress={controls.workspaceMenu}
-      style={{flexShrink:1,flexDirection:"row",gap:3,height:touch?42:28,alignItems:"center"}}>
-      <Text numberOfLines={1} style={{flexShrink:1,color:c.foreground,fontSize:15,fontWeight:"700"}}>{name}</Text>
-      <Icon name="ChevronDown" size={14} color={c.foregroundMuted}/>
-    </Pressable>
-    <View style={{flex:1}}/>
-    {children}
-    <View style={{flexDirection:"row"}}>
+    {/* Leave room for the menu arrow. On very narrow cards the action buttons can move to the next line. */}
+    {touch?<View testID="card-labels" style={{flexDirection:"row",alignItems:"center",gap:4,
+      flexGrow:1,flexBasis:112,maxWidth:"100%",overflow:"hidden"}}>{labels}</View>:labels}
+    <View style={{flexDirection:"row",marginLeft:touch?"auto":undefined,maxWidth:"100%",flexWrap:"wrap"}}>
+      {touch && groupButton}
       {open && <IconButton name="ArrowUpRight" label={openLabel} press={open} touch={touch} c={c}/>}
       <IconButton name={controls.hidden?"Eye":"EyeOff"} label={controls.hidden?t("cards.showCard"):t("cards.hideCard")}
         press={controls.toggleCard} touch={touch} c={c}/>
@@ -165,7 +189,7 @@ function EmptyWorkspace({item,c,navigation,controls}:{
 }){
   const t=useT();
   const w=useWorkspace(item);
-  return <CardTitle controls={controls} c={c} name={w?.title||w?.name} pinned={!!w?.pinnedAt} project={w?.projectDisplayName}
+  return <CardTitle controls={controls} c={c} name={w?.title||w?.name} pinned={!!w?.pinnedAt} project={w?.projectDisplayName} projectKey={w?.project?.key}
     openLabel={t("cards.openWorkspace")} open={navigation && (()=>navigation.openWorkspace({workspaceId:item.id,serverId:item.hostId}))}/>;
 }
 /** The dot of a conversation's state, as in the title of its card. */
@@ -203,8 +227,8 @@ function ChatList({sessions,target,pick,start,close,c,controls}:{
 }
 const shortTime=(time:number,locale:string)=>
   new Date(time).toLocaleString(locale,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
-function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}:{
-  controls:Controls,workspace:WorkspaceRef,sessions:readonly Ref[],pick:(r:Ref)=>void,groups?:Order["groups"],
+function Card({controls,workspace,sessions,pick,target,navigation,next,c}:{
+  controls:Controls,workspace:WorkspaceRef,sessions:readonly Ref[],pick:(r:Ref)=>void,
   c:Colors,target:Ref,navigation:PluginScreenProps["navigation"],next?:number
 }) {
   const t=useT();
@@ -227,7 +251,7 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
   if (!a) return null;
   const i = rank(a,next);
   const muted=c.foregroundMuted;
-  const category=categoryFor(groups,w?.project?.key,muted);
+  const category=categoryFor(controls.groups,w?.project?.key,muted);
   const project = w?.projectDisplayName || w?.name || a.cwd.split(/[\\/]/).pop();
   const workspaceName=w?.title||w?.name;
   const address=project && workspaceName && project!==workspaceName
@@ -243,11 +267,12 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c,groups}
     borderRadius:6,paddingHorizontal:10,paddingVertical:6,gap:4,borderWidth:category?.color?2:1,borderColor:category?.color??c.border}}>
     {/* Hidden, not removed: tabs keep their place. */}
     <View testID="card-head" style={{gap:4,display:controls.typing?"none":"flex"}}>
-    <CardTitle controls={controls} c={c} name={workspaceName||project} pinned={!!w?.pinnedAt}
+    <CardTitle controls={controls} c={c} name={workspaceName||project} pinned={!!w?.pinnedAt} projectKey={w?.project?.key}
       project={project} openLabel={t("cards.openSession")} open={navigation && (()=>navigation.openAgent({agentId:a.id,serverId:a.hostId}))}>
-      <View style={{flexShrink:1,minWidth:8,flexDirection:"row",alignItems:"center",gap:5}}>
+      <View style={{flexShrink:1,minWidth:touch?13:8,maxWidth:touch?"28%":undefined,overflow:touch?"hidden":undefined,
+        flexDirection:"row",alignItems:"center",gap:5}}>
         <StateDot state={i} c={c}/>
-        <Text numberOfLines={1} style={{flexShrink:1,minWidth:0,color:i>=5?muted:c.foreground,fontSize:13,fontWeight:"600"}}>{t(statusLabel(i))}</Text>
+        <Text numberOfLines={1} ellipsizeMode="tail" style={{flexShrink:1,minWidth:0,color:i>=5?muted:c.foreground,fontSize:13,fontWeight:"600"}}>{t(statusLabel(i))}</Text>
       </View>
     </CardTitle>
     <View testID="card-tabs" style={{flexDirection:"row",alignItems:"center",gap:8}}>
@@ -304,7 +329,8 @@ function HeldLabel({item,...rest}:{item:WorkspaceRef}&Omit<React.ComponentProps<
   return <DragLabel {...rest} name={w?.title||w?.name||""}/>;
 }
 
-function WorkspaceActions({item,c,close,dock,more,create}:{
+function WorkspaceActions({item,c,close,dock,more,create,groupsOnly,newGroup}:{
+  groupsOnly:boolean,newGroup:()=>void,
   item:WorkspaceRef,c:Colors,close:()=>void,dock:ReturnType<typeof useGroupDock>,more:()=>void,create:(project:ProjectRef)=>void
 }){
   const t=useT();
@@ -342,7 +368,28 @@ function WorkspaceActions({item,c,close,dock,more,create}:{
       style={{padding:14,backgroundColor:c.surface2,borderRadius:6}}>
       <Text style={{color:c.foreground}}>{label}</Text>
     </Pressable>;
-  return <Modal open title={t("cards.manageWorkspace")} onOpenChange={open=>{if(!open&&!busy.current)close()}}>
+  const destinations=categoriesInOrder(dock.data);
+  const chooser=<View style={{flexDirection:"row",gap:8,flexWrap:"wrap"}}>
+    {destinations.map(g=>
+      <Pressable key={g.id} testID={"group-choice-"+g.id} accessibilityRole="button" accessibilityState={{selected:current===g.id}}
+        disabled={pending||current===g.id} onPress={()=>save({group:g.id})}
+        style={{padding:12,maxWidth:"100%",backgroundColor:current===g.id?c.surface2:undefined,borderBottomWidth:3,
+          borderBottomColor:groupColor(dock.data.groups.groups,g,c.foregroundMuted)}}>
+        <Text style={{color:c.foreground}}>{current===g.id?"✓ ":""}{g.name}</Text>
+      </Pressable>)}
+    {current && button(t("cards.leaveGroup"),{group:null})}
+    {groupsOnly && button(t("common.newGroupEllipsis"),newGroup)}
+  </View>;
+  const dismiss=(open:boolean)=>{if(!open&&!busy.current)close()};
+  if(groupsOnly)return <Modal open title={t("cards.moveProjectTo")} onOpenChange={dismiss}>
+    <Modal.Content>
+      <Text style={{fontWeight:"600",color:c.foreground}}>{t("cards.wholeProject",{name:w?.projectDisplayName||w?.name||""})}</Text>
+      <Text style={{color:c.foregroundMuted}}>{t("cards.alsoSidebar")}</Text>
+      {project && chooser}
+      {(failed||!project)&&<Text style={{color:c.statusDanger}}>{t("cards.updateFailed")}</Text>}
+    </Modal.Content>
+  </Modal>;
+  return <Modal open title={t("cards.manageWorkspace")} onOpenChange={dismiss}>
     <Modal.Content>
       <Text style={{color:c.foregroundMuted}}>{t("cards.alsoSidebar")}</Text>
       <TextInput defaultValue={initial.current} onChangeText={text=>{name.current=text}}
@@ -357,15 +404,7 @@ function WorkspaceActions({item,c,close,dock,more,create}:{
         {w?.project && button(t("cards.newInProject"),()=>create(w.project!))}
         {button(dock.marks.has("starred","projects",project)?t("cards.projectStarOff"):t("cards.projectStarOn"),"projectStar")}
         <Text style={{color:c.foregroundMuted}}>{t("cards.moveProjectTo")}</Text>
-        <View style={{flexDirection:"row",gap:8,flexWrap:"wrap"}}>
-          {categoriesInOrder(dock.data).map(g=>
-            <Pressable key={g.id} accessibilityRole="button" accessibilityState={{selected:current===g.id}}
-              disabled={pending||current===g.id} onPress={()=>save({group:g.id})}
-              style={{padding:12,borderBottomWidth:3,borderBottomColor:groupColor(dock.data.groups.groups,g,c.foregroundMuted)}}>
-              <Text style={{color:c.foreground}}>{current===g.id?"✓ ":""}{g.name}</Text>
-            </Pressable>)}
-          {current && button(t("cards.leaveGroup"),{group:null})}
-        </View>
+        {chooser}
       </>}
       {(failed||!w)&&<Text style={{color:c.statusDanger}}>{t("cards.updateFailed")}</Text>}
     </Modal.Content>
@@ -437,6 +476,75 @@ function ColumnPicker({columns,apply,touch,c}:{columns:number,apply:(n:number)=>
   </View>;
 }
 
+function HiddenCardName({item,c,secondary=false}:{item:WorkspaceRef,c:Colors,secondary?:boolean}){
+  const w=useWorkspace(item);
+  const name=w?.title||w?.name||item.id;
+  const project=w?.projectDisplayName;
+  return <Text numberOfLines={2} ellipsizeMode="middle" style={{color:secondary?c.foregroundMuted:c.foreground,fontSize:secondary?12:14}}>
+    {project&&project!==name?project+" › "+name:name}
+  </Text>;
+}
+
+function HiddenTabName({item,alias,c}:{item:Ref,alias?:string,c:Colors}){
+  const a=useAgent(item);
+  const t=useT();
+  return <>
+    <Text numberOfLines={2} style={{color:c.foreground,fontSize:14}}>{alias||a?.title||t("cards.untitled")}</Text>
+    {a?.workspace && <HiddenCardName item={a.workspace} c={c} secondary/>}
+  </>;
+}
+
+function HiddenItems({title,c,cards,tabs,prefs,restoreCard,save,close}:{
+  title:string,c:Colors,cards:WorkspaceRef[],tabs:Ref[],prefs:Prefs,restoreCard:(key:string)=>Promise<boolean>,
+  save:(patch:Partial<Prefs>)=>Promise<boolean>,close:()=>void
+}){
+  const t=useT();
+  const busy=useRef(false);
+  const [pending,setPending]=useState(false);
+  const [failed,setFailed]=useState(false);
+  async function restore(action:()=>Promise<boolean>){
+    if(busy.current)return;
+    busy.current=true;
+    setPending(true);
+    setFailed(false);
+    try{setFailed(!await action())}
+    catch{setFailed(true)}
+    finally{busy.current=false;setPending(false)}
+  }
+  const heading=(label:string)=><Text style={{fontSize:13,fontWeight:"600",color:c.foregroundMuted}}>{label}</Text>;
+  const row=(id:string,name:React.ReactNode,action:()=>Promise<boolean>)=>
+    <View key={id} style={{flexDirection:"row",gap:12,alignItems:"center",paddingVertical:6,borderBottomWidth:1,borderBottomColor:c.border}}>
+      <View style={{flex:1,minWidth:0,gap:2}}>{name}</View>
+      <Pressable testID={id} accessibilityRole="button" disabled={pending} onPress={()=>restore(action)}
+        style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,minHeight:42,maxWidth:"50%",
+          paddingHorizontal:12,borderRadius:8,backgroundColor:c.surface2,opacity:pending?0.5:1}}>
+        <Icon name="Eye" size={15} color={c.foreground}/>
+        <Text style={{color:c.foreground,fontSize:13,fontWeight:"600",flexShrink:1}}>{t("cards.restore")}</Text>
+      </Pressable>
+    </View>;
+  return <Modal open title={title} onOpenChange={open=>{if(!open)close()}}>
+    <Modal.Content contentContainerStyle={{gap:10,padding:16}}>
+      {cards.length+tabs.length===0
+        ?<Text style={{color:c.foreground}}>{t("cards.noneHidden")}</Text>
+        :<Text style={{color:c.foregroundMuted,fontSize:13}}>{t("cards.hiddenNote")}</Text>}
+      {cards.length>0 && heading(t("cards.hiddenCards"))}
+      {cards.map(w=>row("restore-card-"+w.key,<HiddenCardName item={w} c={c}/>,()=>restoreCard(w.key)))}
+      {tabs.length>0 && heading(t("cards.hiddenChats"))}
+      {tabs.map(r=>row("restore-tab-"+r.key,<HiddenTabName item={r} alias={prefs.aliases?.[r.key]} c={c}/>,
+        ()=>save({hiddenTabs:prefs.hiddenTabs?.filter(key=>key!==r.key)})))}
+      {tabs.length>1 && <Pressable testID="restore-all-tabs" accessibilityRole="button" disabled={pending}
+        onPress={()=>restore(()=>save({hiddenTabs:[]}))} style={{minHeight:42,justifyContent:"center"}}>
+        <Text style={{color:c.foreground}}>{t("cards.showAllTabs")}</Text>
+      </Pressable>}
+      {failed && <Text accessibilityRole="alert" style={{color:c.statusDanger}}>{t("common.saveFailed")}</Text>}
+      <Pressable testID="hidden-done" accessibilityRole="button" onPress={close}
+        style={{alignSelf:"flex-end",minHeight:42,paddingHorizontal:16,justifyContent:"center",backgroundColor:c.surface2,borderRadius:8}}>
+        <Text style={{color:c.foreground,fontWeight:"600"}}>{t("cards.done")}</Text>
+      </Pressable>
+    </Modal.Content>
+  </Modal>;
+}
+
 function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {client:PluginClientContext}) {
   const t=useT();
   const settings=useSettings(layoutSettings);
@@ -453,7 +561,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const [manage,setManage]=useState(false);
   const [dialog,setDialog]=useState<{ref:Ref,title:string,workspace:string}|null>(null);
   const name=useRef("");
-  const [managing,setManaging]=useState<WorkspaceRef|null>(null);
+  const [managing,setManaging]=useState<{item:WorkspaceRef,groupsOnly:boolean}|null>(null);
   const [more,setMore]=useState<WorkspaceRef|null>(null);
   const [creating,setCreating]=useState(false);
   const [creatingIn,setCreatingIn]=useState<ProjectRef|null>(null);
@@ -492,7 +600,6 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     return true;
   }),[host.id]);
   const search=normalizeQuery(query);
-  useEffect(()=>labelCloseButton(t("cards.close"),theme.colors.foreground),[t,theme.colors.foreground]);
   async function save(change:Partial<Prefs>){
     if(saving.current || settings.status!=="ready"){setSaveError(true);return false}
     saving.current=true;
@@ -524,6 +631,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   const c=theme.colors;
   const muted=c.foregroundMuted;
   const order=useGroupDock();
+  useEffect(()=>{
+    if(!phone&&!order.isPending&&!order.isError)return labelCloseButton(t("cards.close"),theme.colors.foreground);
+  },[phone,order.isPending,order.isError,t,theme.colors.foreground]);
   const {display,marks}=order.data;
   const groups=useWorkspaces({
     where:w=>display.showBackground||!w.background,
@@ -541,7 +651,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     return owners;
   },[groups]);
   // As in the sidebar, a search also finds hidden items.
-  const hidden=useMemo(()=>search?new Set<string>():hiddenKeys(groups,order.data,manage),[groups,order.data,manage,search]);
+  const hidden=useMemo(()=>search?new Set<string>():hiddenKeys(groups,order.data),[groups,order.data,search]);
   const active=useForeground();
   const fetchRuns = useRpc(upcoming);
   const runs = useQuery({queryKey:["agent-dashboard","upcoming",host.id],
@@ -604,8 +714,11 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   });
   const found=search?new Set([...foundWorkspaces.map(w=>w.key),...foundTabs.map(g=>g.key)]):undefined;
   const [selected,setSelected]=useState<Record<string,string>>({});
-  const hiddenCount=allTabs.flatMap(g=>g.items).filter(r=>prefs.hiddenTabs?.includes(r.key)).length
-    +marks.hidden.workspaces.filter(k=>index.has(k)).length;
+  // Count exactly the rows offered for restoration, independent of the current filters.
+  const hiddenCards=marks.hidden.workspaces.length?groups.flatMap(g=>g.items.filter(w=>order.marks.has("hidden","workspaces",w.key))):[];
+  const hiddenTabKeys=new Set(prefs.hiddenTabs);
+  const hiddenTabs=hiddenTabKeys.size?allTabs.flatMap(g=>g.items.filter(r=>hiddenTabKeys.has(r.key))):[];
+  const hiddenTitle=t("cards.hiddenItems",{total:hiddenCards.length+hiddenTabs.length});
   const loadSummaries=useRpc(summaries);
   const stats=useQuery({queryKey:["agent-dashboard","overview",host.id],
     queryFn:()=>loadSummaries({}),staleTime:10000,enabled:active,refetchInterval:active?30000:false,retry:1});
@@ -615,7 +728,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     liveTimes.current.set(id,finished);
   });
   const sessions = useAgents({
-    where:a=>listed.has(a.ref.key) && (manage||!prefs.hiddenTabs?.includes(a.ref.key)) && index.has(a.workspace.key) && !hidden.has(a.workspace.key)
+    where:a=>listed.has(a.ref.key) && !hiddenTabKeys.has(a.ref.key) && index.has(a.workspace.key) && !hidden.has(a.workspace.key)
       && (!activeGroup || categoryKeys.has(a.workspace.key))
       && (!filter || statusFilter(rank(a,next(a)))===filter ||
         focused===a.ref.key || started?.id===a.id&&started.scope===scope || kept===a.workspace.key),
@@ -780,7 +893,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       drag:{row:drag.row(w.key),grip:drag.grip(w.key,muted,touch)},
       usage:percent(info?.used??undefined,info?.maximum??undefined),completed:snapshot?.times.get(w.key),
       engage:()=>{touchChat();setTools(false);if(choice)setFocused(choice.key)},chatTouch,
-      workspaceMenu:()=>setManaging(w),
+      workspaceMenu:()=>setManaging({item:w,groupsOnly:false}),
+      chooseGroup:()=>setManaging({item:w,groupsOnly:true}),groups:order.data.groups,
+      showGroupName:!touch?bar/columns>=380:!phone&&bar/columns>=500,
       find:finderReady?(ref,name)=>{setFile(null);setFinding({ref,name,side:(position%columns+0.5)/columns>0.5?"left":"right"})}:undefined,
       prefs,touch,chatHeight,
       bar:phone?address=><CardBar at={position} count={refs.length} go={to=>show(refs[to])} list={()=>{setTools(false);setJumping(!jumping)}} listing={jumping} c={c}>{address}</CardBar>:undefined,
@@ -813,7 +928,7 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
         {controls.bar && <><View style={{flex:1}}/>{controls.bar()}</>}
       </View>;
     }
-    return <Card controls={controls} workspace={w} sessions={choices} pick={ref=>pick(w,ref)} groups={order.data?.groups}
+    return <Card controls={controls} workspace={w} sessions={choices} pick={ref=>pick(w,ref)}
       c={c} target={r} next={next(r)} navigation={navigation}/>;
   }
   if(order.isPending) return <Text style={{color:c.foreground}}>{t("cards.loadingOrder")}</Text>;
@@ -870,15 +985,20 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     </Pressable>}
   </>);
   const columnPart=<View key="columns" testID="columns" style={frame}><ColumnPicker columns={columns} apply={choose} touch={touch} c={c}/></View>;
-  const hiddenPart=<Pressable key="manage" testID="manage" accessibilityRole="button" accessibilityLabel={manage?t("cards.stopManaging"):t("cards.manageHidden")} accessibilityState={{selected:manage}}
-    onPress={()=>{select(0);setSection("");setFocused(null);setManage(!manage)}} style={{...frame,height:height+2,gap:5,paddingHorizontal:8}}>
+  const hiddenPart=<Pressable key="manage" testID="manage" accessibilityRole="button" accessibilityLabel={hiddenTitle}
+    onPress={()=>{setTools(false);setManage(true)}} style={{...frame,height:height+2,gap:5,paddingHorizontal:8}}>
     <Icon name="EyeOff" size={touch?16:13} color={c.foreground}/>
-    <Text style={{color:c.foreground,fontSize:13}}>{manage?t("cards.done"):t("cards.hidden")} {hiddenCount}</Text>
+    <Text style={{color:c.foreground,fontSize:13}}>{hiddenTitle}</Text>
   </Pressable>;
   const strip=(id:string,children:React.ReactNode)=><ScrollView key={id} horizontal showsHorizontalScrollIndicator={false}
     keyboardShouldPersistTaps="handled" contentContainerStyle={{alignItems:"center",gap:14}}>{children}</ScrollView>;
   // Beside the controls while that leaves them room, otherwise after them.
   const usageBeside=bar>=1200;
+  const settingsButton=IS_WEB && <Pressable testID="paseo-settings" accessibilityRole="button" accessibilityLabel={t("cards.paseoSettings")}
+    onPress={()=>{if(!openHostSettings(queue.setPaused))toast.show(t("cards.settingsHint"))}}
+    style={{...frame,height:height+2,width:touch?44:34,justifyContent:"center"}}>
+    <Icon name="Settings" size={touch?19:16} color={c.foreground}/>
+  </Pressable>;
   const header=<View onLayout={event=>setToolbar(event.nativeEvent.layout.height)} style={{display:typing?"none":"flex",gap:4,marginHorizontal:5,marginBottom:4,zIndex:3}}>
     {phone?<View testID="toolbar" style={{gap:4}}>
       {/* Groups are what one swipes through here, so they have the row to themselves; the rest opens below on request. */}
@@ -887,8 +1007,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
         <Pressable testID="tools" accessibilityRole="button" accessibilityLabel={t("cards.tools")} accessibilityState={{expanded:tools}} onPress={()=>setTools(!tools)}
           style={{...frame,width:46,height:height+2,justifyContent:"center",backgroundColor:tools?c.surface2:"transparent"}}>
           <Icon name="SlidersHorizontal" size={18} color={c.foreground}/>
-          {!tools && (filter>0||!!search||byCompletion||manage) && <View testID="tools-active" style={{position:"absolute",top:6,right:6,width:8,height:8,borderRadius:4,backgroundColor:c.accent}}/>}
+          {!tools && (filter>0||!!search||byCompletion) && <View testID="tools-active" style={{position:"absolute",top:6,right:6,width:8,height:8,borderRadius:4,backgroundColor:c.accent}}/>}
         </Pressable>
+        {settingsButton}
       </View>
       {tools && <Dismiss close={()=>setTools(false)}/>}
       {/* Over the card, whose conversation keeps its height (the keyboard needs it). Hidden, not removed: the search field keeps its text. */}
@@ -896,17 +1017,14 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
         borderRadius:8,borderWidth:1,borderColor:c.border,backgroundColor:c.surface1}}>
         <View style={{flexDirection:"row",gap:8}}>{add}{find}</View>
         {strip("states",statusPart)}
-        {strip("rest",[sortPart,hiddenPart,usage])}
+        {strip("rest",[hiddenPart,sortPart,usage])}
       </View>
     </View>:<View testID="toolbar" onLayout={event=>setBar(event.nativeEvent.layout.width)} style={{flexDirection:"row",gap:16}}>
       <View style={{flex:1,minWidth:0,flexDirection:"row",flexWrap:"wrap",alignItems:"center",columnGap:16,rowGap:6}}>
         {add}{find}{statusPart}{groupPart}{sortPart}{columnPart}{hiddenPart}{!usageBeside && usage}
       </View>
       {usageBeside && usage}
-    </View>}
-    {manage && <View testID="managing" style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",columnGap:12}}>
-      <Text style={{color:muted,fontSize:13}}>{t("cards.hiddenNote")}</Text>
-      {choice(t("cards.showAllTabs"),false,()=>save({hiddenTabs:[]}))}
+      {settingsButton}
     </View>}
     {stats.isError && <Text style={{color:c.statusWarning}}>{t("cards.statsFailed")}</Text>}
     {saveError && <Text style={{color:c.statusWarning}}>{t("cards.deviceSaveFailed")}</Text>}
@@ -965,6 +1083,10 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     </View>}
   </View>;
   const openWorkspace=(workspaceId:string)=>navigation?.openWorkspace({workspaceId,serverId:host.id});
+  if(manage)return <React.Fragment>{grid}
+    <HiddenItems title={hiddenTitle} c={c} cards={hiddenCards} tabs={hiddenTabs} prefs={prefs} save={save}
+      restoreCard={key=>order.marks.toggle("hidden","workspaces",key)} close={()=>setManage(false)}/>
+  </React.Fragment>;
   if(creating) return <React.Fragment>{grid}
     <NewWorkspace group={activeGroup??null} order={order} groups={groups} theme={theme} open={openWorkspace}
       pick={project=>{setCreating(false);setCreatingIn(project)}} close={()=>setCreating(false)}/>
@@ -979,8 +1101,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     <WorkspaceActionsModal key={more.key} reference={more} initialPage="menu" onClose={()=>setMore(null)} theme={theme}/>
   </React.Fragment>;
   if(managing) return <React.Fragment>{grid}
-    <WorkspaceActions key={managing.key} item={managing} dock={order} c={c} close={()=>setManaging(null)}
-      more={()=>{setManaging(null);setMore(managing)}} create={project=>{setManaging(null);setCreatingIn(project)}}/>
+    <WorkspaceActions key={managing.item.key} item={managing.item} groupsOnly={managing.groupsOnly} newGroup={()=>setAddingGroup(true)}
+      dock={order} c={c} close={()=>setManaging(null)}
+      more={()=>{setManaging(null);setMore(managing.item)}} create={project=>{setManaging(null);setCreatingIn(project)}}/>
   </React.Fragment>;
   if(!dialog) return <React.Fragment>{grid}</React.Fragment>;
   const {ref,title}=dialog;
@@ -1037,6 +1160,7 @@ export default function contribute(client:PluginClientContext): () => void {
     ),
   });
   return () => {
+    clearSettingsVisit();
     removePill();
     removeSidebar();
     removeScreen();

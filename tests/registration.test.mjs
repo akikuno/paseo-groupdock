@@ -15,6 +15,46 @@ import * as status from "../client/dashboard/status.ts";
 import * as plugin from "@getpaseo/plugin";
 import * as zod from "zod";
 
+test("Settings Back only traverses the settings opened from this GroupDock history entry",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const source=readFileSync(new URL("../client/web.ts",import.meta.url),"utf8");
+  const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}});
+  const listeners=new Map(),events=[],exports={};
+  const entries=["/groupdock","/settings/general","/settings/hosts/current"].map((path,index)=>
+    ({key:String(index),index,url:"https://test.invalid"+path,sameDocument:true}));
+  const win={
+    document:{querySelector:s=>s==='[data-testid="sidebar-settings"]'?{click:()=>{
+      events.push("open");
+      win.navigation.currentEntry=entries[1];
+      win.location.pathname="/settings/general";
+    }}:null},
+    navigation:{currentEntry:entries[0],entries:()=>entries},
+    location:{pathname:"/groupdock"},history:{go:n=>events.push(n)},
+    addEventListener:(name,fn)=>listeners.set(name,fn),
+    removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name)}
+  };
+  new Function("require","exports","globalThis","window",outputText)(()=>({Platform:{OS:"web"}}),exports,win,win);
+  const click={target:{closest:s=>s.includes("settings-back-to-workspace")},preventDefault(){},stopPropagation(){}};
+  function open(){
+    assert.equal(exports.openHostSettings(on=>events.push(on)),true);
+    win.navigation.currentEntry=entries[2];
+    win.location.pathname="/settings/hosts/current";
+  }
+  open();
+  listeners.get("click")(click);
+  assert.deepEqual(events,["open",true,-2]);
+  // Only a completed history change releases the queue. Canceling an unsaved-edit prompt keeps the visit.
+  win.location.pathname="/groupdock";win.navigation.currentEntry=entries[0];
+  listeners.get("popstate")();
+  assert.equal(events.at(-1),false);
+  assert.equal(listeners.size,0);
+  open();
+  entries[1].url="https://test.invalid/workspace";
+  listeners.get("click")(click);
+  assert.deepEqual(events.slice(4),["open",true,false]);
+  assert.equal(listeners.size,0);
+});
+
 test("Dashboard registration, workspace tabs, editing, iPad input, visibility and completion order",async()=>{
   const source = readFileSync(new URL("../client/dashboard/index.tsx",import.meta.url),"utf8");
   const {outputText} = ts.transpileModule(source,{compilerOptions:{
@@ -67,6 +107,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     marks:marksSettings.schema.parse({}),display:{sort:"created"},workspaces:{projects:{}},pinned:{order:[]}
   };
   const swipes=[];
+  let openedSettings=0;
   let linkClick;let hostUsage=true;let dragOptions;const moves=[];
   const dock={data:doc,applyMove:async move=>{moves.push(move);return true},marks:{
     has:(kind,type,k)=>doc.marks[kind][type].includes(k),
@@ -99,7 +140,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
     "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss",useTyping:()=>({typing:false,touch(){}})},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
-    "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
+    "../web":{CARD_ID:"card:",IS_WEB:true,chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostSettings:()=>++openedSettings,clearSettingsVisit(){},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     // Each conversation is told that a list scrolls around it.
     "./swipes":{useOwnSwipes:(_,on)=>{swipes.push(on)}},
     "./chat-queue":{createChatQueue:()=>({enqueue:()=>()=>{},onViewableItemsChanged(){}})},
@@ -142,6 +183,11 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     assert.equal(screen.props.style.backgroundColor,surface0);
     assert.equal(screen.props.data.length,2);
     const list=screen.props.ListHeaderComponent;
+    const gear=find(list,"paseo-settings");
+    assert.equal(gear.props.accessibilityLabel,"Paseoの設定");
+    const beforeSettings=openedSettings;
+    gear.props.onPress();
+    assert.equal(openedSettings,beforeSettings+1);
     const [allGroups,categories]=find(list,"groups").props.children.props.children;
     assert.equal(allGroups.props.children.props.children.join(""),'すべて 2');
     assert.equal(categories[0].props.style.borderBottomColor,"#22c55e");
@@ -191,7 +237,8 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
       return ready;
     };
     const filters=find(list,"status").props.children;
-    assert.deepEqual(filters.map(b=>b.props.children.props.children),["すべて","作業中・起動予定・承認待ち","エラー","完了・待機"]);
+    assert.deepEqual(filters.map(b=>b.props.children.props.children),["すべて","作業中","エラー","完了"]);
+    assert.equal(filters[1].props.accessibilityLabel,"作業中・起動予定・承認待ち");
     assert.equal(filters[3].props.accessibilityLabel,"応答完了・待機中・セッション終了");
     assert.equal(cardAt().props.sessions.length,1); // 17 sessions, only one open tab.
     assert.equal(cardAt().type(cardAt().props).props.style.borderColor,"#22c55e");
@@ -219,6 +266,29 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     // Each card has a host-owned composer. Neither pressing it nor switching
     // agents mounts a message dialog, opens a screen, or needs a send bridge.
     for(platform of ["ios","android","web"]){
+      const heading=parts()[0].props.children[0];
+      const name="長い名前".repeat(30),project="project".repeat(30);
+      const title=heading.type({...heading.props,name,project,pinned:true});
+      const labels=find(title,"card-labels");
+      if(platform==="web")assert.equal(labels,undefined);
+      else{
+        // Keep the actions outside the bounded label row on native tablets and phones.
+        assert.equal(labels.props.style.maxWidth,"100%");
+        assert.equal(labels.props.style.overflow,"hidden");
+        assert.equal(Object.assign({},...title.props.style).flexWrap,"wrap");
+        const [prefix,menu]=labels.props.children.props.children;
+        const status=labels.props.children.props.children.at(-1);
+        assert.equal(menu.props.onPress,heading.props.controls.workspaceMenu);
+        assert.equal(menu.props.style.flex,1);
+        assert.equal(menu.props.children[0].props.children,name);
+        for(const label of [prefix,menu.props.children[0],status.props.children[1]]){
+          assert.equal(label.props.numberOfLines,1);
+          assert.equal(label.props.ellipsizeMode,"tail");
+        }
+        assert.equal(find(heading.type({...heading.props,name,project:name}),"card-project"),undefined);
+        assert.ok(find(title,"card-group"));
+        assert.deepEqual(title.props.children.at(-1).props.children.slice(-2).map(b=>b.props.name),["ArrowUpRight","EyeOff"]);
+      }
       // Android gives a conversation its swipes by itself (swipes.ts).
       const held=platform==="ios";
       for(const [i,ref] of [target,other].entries()){
@@ -427,6 +497,28 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     await modal().type(modal().props).props.children.props.children[3].props.onPress();
     values.length=dashboardSlots;
     assert.deepEqual(changes.splice(0),[[workspace.key,"実験"],[workspace.key,true]]);
+    // The folder on a card goes directly to the project-wide picker, including when ungrouped.
+    const groupChip=()=>{
+      const title=parts()[0].props.children[0];
+      return find(title.type({...title.props,controls:{...title.props.controls,showGroupName:true}}),"card-group");
+    };
+    allGroups.props.onPress();
+    delete doc.groups.membership.project;
+    assert.equal(groupChip().props.accessibilityLabel,"グループに追加");
+    groupChip().props.onPress();
+    assert.equal(modal().props.groupsOnly,true);
+    const groupMenu=modal().type(modal().props);
+    assert.equal(groupMenu.props.title,"プロジェクトの移動先");
+    dock.moveProject=async(key,id)=>{assert.equal(key,"project");doc.groups.membership[key]=id;return true};
+    await find(groupMenu,"group-choice-other").props.onPress();
+    values.length=dashboardSlots;
+    assert.equal(groupChip().props.children[1].props.children,"業務");
+    groupChip().props.onPress();
+    assert.equal(find(modal().type(modal().props),"group-choice-other").props.disabled,true);
+    modal().props.close();
+    values.length=dashboardSlots;
+    doc.groups.membership.project="home";
+    categories[0].props.onPress();
     const option=find(parts(),"card-tabs").props.children[0].props.children[0];
     const tab=option.type(option.props);
     assert.equal(tab.props.onLongPress,undefined);
@@ -474,14 +566,49 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     await cardAt().props.controls.toggleCard();
     assert.equal(render().props.data.length,1);
     const manage=find(header(),"manage");
-    assert.equal(manage.props.style.backgroundColor,undefined);
+    assert.equal(manage.props.accessibilityLabel,"非表示の項目（2）");
+    searchFor("見つからない");
+    categories[1].props.onPress();
     manage.props.onPress();
-    assert.equal(render().props.data.length,2);
-    await find(header(),"managing").props.children[1].props.onPress();
+    const hiddenList=(overrides={})=>{
+      const view=modal();
+      return view.type({...view.props,...overrides});
+    };
+    const listSlots=values.length;
+    const hiddenListView=hiddenList();
+    assertNoChat(hiddenListView);
+    assert.equal(render().props.data.length,0);
+    assert.deepEqual(chosenGroup(),[false,true]);
+    assert.deepEqual(modal().props.cards,[workspace]);
+    assert.deepEqual(modal().props.tabs,[target]);
+    const showCard="restore-card-"+workspace.key,showTab="restore-tab-"+target.key;
+    assert.equal(find(hiddenListView,showCard).props.children[1].props.children,"再表示");
+    assert.equal(find(hiddenListView,"restore-card-"+second.key),undefined);
+    assert.equal(find(hiddenListView,"restore-all-tabs"),undefined);
+    await find(hiddenList({save:async()=>false}),showTab).props.onPress();
+    assert.equal(hiddenList().props.title,"非表示の項目（2）");
+    assert.ok(find(hiddenList(),showTab));
+    await find(hiddenList(),showTab).props.onPress();
     assert.equal(prefs.hiddenTabs.length,0);
     assert.deepEqual(doc.marks.hidden.workspaces,[workspace.key]);
-    await cardAt().props.controls.toggleCard();
+    assert.equal(hiddenList().props.title,"非表示の項目（1）");
+    assert.equal(find(hiddenList(),showTab),undefined);
+    await find(hiddenList(),showCard).props.onPress();
     assert.deepEqual(doc.marks.hidden.workspaces,[]);
+    assert.equal(hiddenList().props.title,"非表示の項目（0）");
+    assert.equal(hiddenList().props.children.props.children[0].props.children,"非表示の項目はありません。");
+    find(hiddenList(),"hidden-done").props.onPress();
+    values.length=listSlots;
+    assert.deepEqual(chosenGroup(),[false,true]);
+    allGroups.props.onPress();
+    assert.equal(render().props.data.length,0);
+    searchFor("");
+    assert.equal(render().props.data.length,2);
+    prefs.hiddenTabs=[target.key,other.key];
+    find(header(),"manage").props.onPress();
+    await find(hiddenList(),"restore-all-tabs").props.onPress();
+    assert.deepEqual(prefs.hiddenTabs,[]);
+    modal().props.close();
     saved.length=0;
     prefs={};values.length=0;
   }
