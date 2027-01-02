@@ -1,4 +1,4 @@
-import {Text} from "react-native";
+import {Pressable,Text,View} from "react-native";
 import type {PluginTheme} from "@getpaseo/plugin";
 import {useAgent} from "@getpaseo/plugin/client";
 import {useQuery} from "@tanstack/react-query";
@@ -21,6 +21,12 @@ export function FinderPane({finding,size,theme,narrow,escape,openChat,close}:{
   return <SidePane testID="finder-pane" side={finding.side} size={size} theme={theme} narrow={narrow} escape={escape} close={close}
     title={t("cards.findIn",{name:finding.name})}>
     {Finder?<Finder key={hostId+id} agentId={id} hostId={hostId} theme={theme} openChat={openChat}/>
-      :<Text style={{padding:16,color:theme.colors.foregroundMuted}}>{finder.isPending?t("cards.fileLoading"):t("cards.findMissing")}</Text>}
+      :<View style={{padding:16,gap:12,alignItems:"flex-start"}}>
+        <Text style={{color:theme.colors.foregroundMuted}}>{finder.isFetching?t("cards.fileLoading"):t("cards.findMissing")}</Text>
+        {!finder.isFetching && <Pressable testID="finder-retry" accessibilityRole="button" onPress={()=>void finder.refetch()}
+          style={{backgroundColor:theme.colors.surface2,paddingHorizontal:14,minHeight:44,justifyContent:"center",borderRadius:6}}>
+          <Text style={{color:theme.colors.foreground}}>{t("cards.fileReload")}</Text>
+        </Pressable>}
+      </View>}
   </SidePane>;
 }

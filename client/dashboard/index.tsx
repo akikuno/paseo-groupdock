@@ -16,7 +16,6 @@ import {downloadQueue} from "./download";
 import {DownloadNotice} from "./download-notice";
 import {useLook} from "./reader";
 import {FinderPane,type Finding} from "./finder-pane";
-import {useChatFinderReady} from "./chat-finder";
 import {DragLabel,DropBar,useCardDrag} from "./drag";
 import {useLocale,useT} from "../i18n";
 import {STAR_COLOR} from "../mark-buttons";
@@ -96,7 +95,7 @@ type Controls={
   queue:ChatQueue,row:number,index:number,starred:boolean,projectStarred:boolean,
   toggleStar:()=>void,setPinned:(on:boolean)=>void,drag:{row:ViewProps,grip:React.ReactNode},
   usage:number|null,completed?:number,prefs:Prefs,editTab:(ref:Ref,title:string)=>void,
-  toggleCard:()=>void, hidden:boolean, touch:boolean, chatHeight:number, find?:(ref:Ref,name:string)=>void, workspaceMenu:()=>void, engage:()=>void,
+  toggleCard:()=>void, hidden:boolean, touch:boolean, chatHeight:number, find:(ref:Ref,name:string)=>void, workspaceMenu:()=>void, engage:()=>void,
   chatTouch:(active:boolean)=>void,
   reorder:(from:string,to:string)=>void,
   /** Phone: the card fills the screen, and this puts the way to the other cards around its address. */
@@ -288,9 +287,9 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c}:{
         <Text numberOfLines={1} ellipsizeMode="tail" style={{flexShrink:1,minWidth:0,color:i>=5?muted:c.foreground,fontSize:13,fontWeight:"600"}}>{t(statusLabel(i))}</Text>
       </View>
     </CardTitle>
-    <View testID="card-tabs" style={{flexDirection:"row",alignItems:"center",gap:8}}>
+    <View testID="card-tabs" style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:4,minWidth:0}}>
       <ScrollView ref={strip} horizontal nestedScrollEnabled keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
-        style={{height:touch?42:30,flex:1}}>
+        style={{height:touch?42:30,flex:1,minWidth:56}}>
         {sessions.map(r=><Option controls={controls} scope={sessions.length>1?strip:undefined} key={r.key} item={r} current={r.key===target.key} c={c} pick={pick}
           placed={x=>{places.current.set(r.key,x);if(r.key===target.key)reveal(r.key)}}/>)}
       </ScrollView>
@@ -304,7 +303,13 @@ function Card({controls,workspace,sessions,pick,target,navigation,next,c}:{
         </View>
         <Text style={{color:muted,fontSize:12}}>{usage}%</Text>
       </View>}
-      {controls.find && <IconButton name="Search" label={t("cards.find")} press={()=>controls.find!(target,controls.prefs.aliases?.[target.key]||a.title||t("cards.untitled"))} touch={touch} c={c}/>}
+      <Pressable testID="card-history" accessibilityRole="button" accessibilityLabel={t("cards.find")}
+        onPress={()=>controls.find(target,controls.prefs.aliases?.[target.key]||a.title||t("cards.untitled"))}
+        style={{height:touch?40:28,paddingHorizontal:7,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4,
+          borderRadius:6,backgroundColor:c.surface2}}>
+        <Icon name="Search" size={touch?17:14} color={c.foreground}/>
+        <Text numberOfLines={1} style={{fontSize:12,fontWeight:"500",color:c.foreground}}>{t("cards.findShort")}</Text>
+      </Pressable>
       <IconButton name="Ellipsis" label={t("cards.manageTab")} press={()=>controls.editTab(target,a.title||t("cards.untitled"))} touch={touch} c={c}/>
     </View>
     </View>
@@ -605,7 +610,6 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
   // Chat Finder uses the same half of the screen, so the latest of the two is shown.
   const [finding,setFinding]=useState<Finding|null>(null);
   useEffect(()=>{opened.current++},[file,finding]);
-  const finderReady=useChatFinderReady();
   const cardRefs=useRef(new Map<string,WorkspaceRef>());
   useStyleSheet(CHAT_LINK_CSS);
   useEffect(()=>onCardLink((href,card,side)=>{
@@ -891,10 +895,9 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
     const at=refs.findIndex(w=>w.hostId===finding?.ref.hostId&&byWorkspace.get(w.key)?.some(r=>r.id===agentId));
     setFinding(null);
     if(at<0){navigation?.openAgent({agentId,serverId:finding?.ref.hostId??host.id});return}
-    if(agentId===finding?.ref.id)return;
     pick(refs[at],byWorkspace.get(refs[at].key)!.find(r=>r.id===agentId)!);
     if(phone)show(refs[at]);
-    else list.current?.scrollToIndex({index:Math.floor(at/columns),animated:true});
+    else if(agentId!==finding?.ref.id)list.current?.scrollToIndex({index:Math.floor(at/columns),animated:true});
   }
   function tile(w:WorkspaceRef,row:number,position:number){
     const choices=byWorkspace.get(w.key)??[];
@@ -913,7 +916,10 @@ function Dashboard({navigation,host,theme,layout,client}:PluginScreenProps & {cl
       workspaceMenu:()=>setManaging({item:w,groupsOnly:false}),
       chooseGroup:()=>setManaging({item:w,groupsOnly:true}),groups:order.data.groups,
       showGroupName:!touch?bar/columns>=380:!phone&&bar/columns>=500,
-      find:finderReady?(ref,name)=>{setFile(null);setFinding({ref,name,side:(position%columns+0.5)/columns>0.5?"left":"right"})}:undefined,
+      find:(ref,name)=>{
+        setFile(null);setTools(false);setJumping(false);
+        setFinding({ref,name,side:(position%columns+0.5)/columns>0.5?"left":"right"});
+      },
       prefs,touch,chatHeight,
       bar:phone?address=><CardBar at={position} count={refs.length} go={to=>show(refs[to])} list={()=>{setTools(false);setJumping(!jumping)}} listing={jumping} c={c}>{address}</CardBar>:undefined,
       aside:phone&&w.key!==shown?.key,typing,jumping,stopJump:()=>setJumping(false),

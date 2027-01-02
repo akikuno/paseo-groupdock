@@ -140,7 +140,7 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     "../../shared/filters":filtering,
     "../i18n":{useT:()=>ja,useLocale:()=>"ja-JP"},"../marks":{useSaveOrTell:()=>saving=>saving},"../mark-buttons":{STAR_COLOR:"gold"},
     "./drag":{useCardDrag:options=>{dragOptions=options;return {dragging:null,target:null,card:()=>()=>{},row:()=>({}),grip:()=>null}}},
-    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss",useTyping:()=>({typing:false,touch(){}})},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},"./chat-finder":{useChatFinderReady:()=>false},
+    "./usage":{meterColor:()=>"gray"},"./file-link":fileLinks,"./reader":{useLook:()=>[{},()=>{}]},"./file-pane":{FilePane:"FilePane"},"./download":{downloadQueue:()=>undefined},"./download-notice":{DownloadNotice:"DownloadNotice"},"./start-chat":{StartChat:"StartChat"},"./phone":{CardBar:"CardBar",CardJump:"CardJump",CardMenu:"CardMenu",CardPager:"CardPager",Dismiss:"Dismiss",useTyping:()=>({typing:false,touch(){}})},"./card-at":{cardAt:()=>0},"./finder-pane":{FinderPane:"FinderPane"},
     "../web":{CARD_ID:"card:",IS_WEB:true,useStyleSheet:css=>{chatCss=css},chatState:()=>"text",onCardLink:open=>{linkClick=open;return ()=>{}},openHostSettings:()=>++openedSettings,clearSettingsVisit(){},openHostUsage:()=>hostUsage,labelCloseButton:()=>{},useEscapeKeyBehindDialogs:()=>{}},
     // Each conversation is told that a list scrolls around it.
     "./swipes":{useOwnSwipes:(_,on)=>{swipes.push(on)}},
@@ -357,6 +357,27 @@ test("Dashboard registration, workspace tabs, editing, iPad input, visibility an
     cardAt().props.pick(alternative);
     assert.equal(timeline().props.agentId,"0");
     assert.equal(active,"tab-0");
+    // Search the active tab, even when Chat Finder was not loaded at dashboard startup.
+    const history=()=>find(parts(),"card-history");
+    const finder=()=>root().props.children.props.children.find(n=>n?.type==="FinderPane");
+    assert.equal(history().props.children[1].props.children,"履歴検索");
+    history().props.onPress();
+    assert.equal(finder().props.finding.ref.id,"0");
+    assert.equal(finder().props.finding.ref.hostId,"host");
+    // The card can change tabs while the reader is open. Back must restore its source.
+    cardAt().props.pick(target);
+    assert.equal(active,"tab-agent");
+    finder().props.openChat("0");
+    assert.equal(active,"tab-0");
+    assert.equal(finder(),undefined);
+    history().props.onPress();
+    finder().props.openChat("agent");
+    assert.equal(active,"tab-agent");
+    assert.equal(finder(),undefined);
+    history().props.onPress();
+    finder().props.openChat("not-on-a-card");
+    assert.deepEqual(destinations.splice(0),[{agentId:"not-on-a-card",serverId:"host"}]);
+    assert.equal(finder(),undefined);
     active="tab-agent"; // A change in Paseo must flow back to the grid.
     assert.equal(timeline().props.agentId,target.id);
     const picker=()=>find(dashboardHeader(),"columns").props.children;
@@ -652,6 +673,35 @@ function load(path,modules){
   new Function("require","exports",outputText)(id=>modules[id]??runtime[id]??{},exports);
   return exports;
 }
+
+test("a card can retry Chat Finder on its own host after the plugin starts late",async()=>{
+  const Finder=()=>null;
+  const requests=[];
+  let available=false,query;
+  const result={refetch:()=>{query=result.queryFn().then(value=>{result.data=value});return query}};
+  const {FinderPane}=load("../client/dashboard/finder-pane.tsx",{
+    "../i18n":{useT:()=>ja},"./side-pane":{SidePane:"SidePane"},
+    "react-native":{View:"View",Text:"Text",Pressable:"Pressable"},
+    "@tanstack/react-query":{useQuery:({queryFn})=>{result.queryFn=queryFn;return result}},
+    "./chat-finder":{findChatFinder:async(id,host)=>{requests.push([id,host]);return available?Finder:null}}
+  });
+  const openChat=()=>{};
+  const panel=()=>FinderPane({finding:{ref:{id:"test",hostId:"remote"},name:"例",side:"right"},theme:{colors:{}},openChat});
+  panel();
+  await result.refetch();
+  const [message,retry]=panel().props.children.props.children;
+  assert.match(message.props.children,/Chat Finder/);
+  assert.equal(retry.props.testID,"finder-retry");
+  available=true;
+  retry.props.onPress();
+  await query;
+  const child=panel().props.children;
+  assert.equal(child.type,Finder);
+  assert.equal(child.props.agentId,"test");
+  assert.equal(child.props.hostId,"remote");
+  assert.equal(child.props.openChat,openChat);
+  assert.deepEqual(requests,[["test","remote"],["test","remote"]]);
+});
 
 test("time to a usage reset: minutes under an hour, never zero hours, past times without a countdown",()=>{
   const {resetText}=load("../client/dashboard/usage.tsx",{react:{default:React},"../i18n":{}});

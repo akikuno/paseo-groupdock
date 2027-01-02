@@ -52,6 +52,8 @@ cp -r ~/.paseo/plugin-settings/sidebar-plus ~/.paseo/plugin-settings/paseo-group
 
 ## Card controls
 
+Select **Find** beside a card's chat tabs to search your messages in the active conversation with [Chat Finder](https://github.com/akikuno/paseo-chat-finder). Choose **Everyone's** to include replies or **All chats** to search across conversations. Open a result to read the surrounding messages. Enable Chat Finder v0.2.0 or later on the host and allow it on your device.
+
 Drag an agent tab onto another tab within a card to reorder it. You can also right-click the tab to move it left or right. On a phone, select the tab and tap ⋯. The order stays on this device and leaves the regular workspace tabs unchanged.
 
 On desktop and web, press a link to a ZIP or another file without a preview in a chat to download it at once. For files with previews, use the download icon above the preview. Enable Paseo Large Download (0.5.1 or later) on the same host to handle transfers. GroupDock follows the Paseo language setting.
